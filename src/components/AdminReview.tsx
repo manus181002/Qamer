@@ -13,6 +13,7 @@ type PendingVideo = {
   mime_type: string;
   file_size_bytes: number;
   submitted_at: string;
+  rights_confirmed_at: string | null;
 };
 type Category = { id: string; label_ar: string; group_slug: string };
 
@@ -52,7 +53,7 @@ export function AdminReview() {
     if (!supabase) return;
     setLoading(true);
     const { data, error: queryError } = await supabase.from('video_submissions')
-      .select('id,title,description,storage_path,file_name,mime_type,file_size_bytes,submitted_at')
+      .select('id,title,description,storage_path,file_name,mime_type,file_size_bytes,submitted_at,rights_confirmed_at')
       .eq('status', 'pending_review').order('submitted_at', { ascending: true }).limit(50);
     if (queryError) setError('تعذر تحميل قائمة المراجعة. تحقق من صلاحية الأدمن وتحديث قاعدة البيانات.');
     else setPending((data ?? []) as PendingVideo[]);
@@ -153,6 +154,7 @@ export function AdminReview() {
           <div className="review-video-heading"><Film size={19} /><div><h3>{selected.title}</h3><p>{selected.description || 'لا يوجد وصف'} · {selected.file_name}</p></div></div>
           {signedUrl ? <video className="review-player" src={signedUrl} controls controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture preload="metadata">المتصفح لا يدعم تشغيل الفيديو.</video> : <div className="review-player-placeholder">جارٍ تجهيز رابط مراجعة خاص مؤقت…</div>}
           <p className="review-security-note"><ShieldCheck size={15} />رابط المراجعة خاص ومؤقت لمدة 5 دقائق. هذه الشاشة لا تعرض زر تنزيل للمشاهدين.</p>
+          <p className={`rights-status ${selected.rights_confirmed_at ? 'rights-confirmed' : 'rights-missing'}`}><ShieldCheck size={16} />{selected.rights_confirmed_at ? `أقرّ الرافع بامتلاك الحقوق أو الترخيص بتاريخ ${new Date(selected.rights_confirmed_at).toLocaleDateString('ar-EG')}. تحقّق من ذلك قبل الاعتماد.` : 'تنبيه حقوق: هذا الفيديو مرفوع قبل تفعيل إقرار الحقوق. تحقّق من ملكية المحتوى والصوت والموافقات قبل الاعتماد.'}</p>
           <div className="review-classification">
             <h3>تصنيف الأدمن قبل الاعتماد</h3>
             <fieldset><legend>الفئات <span className="required-tag">مطلوب</span></legend><div className="chip-row">{categories.map((category) => <button key={category.id} className={`select-chip ${selectedCategories.includes(category.id) ? 'selected' : ''}`} type="button" onClick={() => toggle(category.id, selectedCategories, setSelectedCategories)}>{category.label_ar}</button>)}</div></fieldset>

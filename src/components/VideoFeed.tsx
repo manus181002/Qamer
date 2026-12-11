@@ -18,10 +18,10 @@ type FeedRow = {
 
 type FeedVideo = FeedRow & { videoUrl: string | null; mediaError?: string };
 type CommentRow = { id: string; body: string; created_at: string };
-type Props = { profileId: string; followingOnly?: boolean };
+type Props = { profileId: string; followingOnly?: boolean; onEditPreferences?: () => void };
 const PAGE_SIZE = 20;
 
-export function VideoFeed({ profileId, followingOnly = false }: Props) {
+export function VideoFeed({ profileId, followingOnly = false, onEditPreferences }: Props) {
   const [search, setSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [videos, setVideos] = useState<FeedVideo[]>([]);
@@ -29,6 +29,7 @@ export function VideoFeed({ profileId, followingOnly = false }: Props) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
+  const [emptyReason, setEmptyReason] = useState<string | null>(null);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [manuallyPausedVideoId, setManuallyPausedVideoId] = useState<string | null>(null);
@@ -70,6 +71,7 @@ export function VideoFeed({ profileId, followingOnly = false }: Props) {
     setVideos([]);
     setHasMore(false);
     setError('');
+    setEmptyReason(null);
     setActionErrors({});
     setActiveVideoId(null);
     setManuallyPausedVideoId(null);
@@ -99,6 +101,10 @@ export function VideoFeed({ profileId, followingOnly = false }: Props) {
         return;
       }
       const rows = (data ?? []) as FeedRow[];
+      if (rows.length === 0 && !followingOnly && !activeSearch.trim() && !routeVideoId) {
+        const { data: reason, error: reasonError } = await supabase.rpc('get_qamar_feed_empty_reason', { p_profile_id: profileId });
+        if (generation === generationRef.current && !reasonError) setEmptyReason(typeof reason === 'string' ? reason : null);
+      }
       const prepared = await signedRows(rows);
       if (generation === generationRef.current) {
         setVideos(prepared);
@@ -352,7 +358,7 @@ export function VideoFeed({ profileId, followingOnly = false }: Props) {
 
       {error && <p className="qf-error" role="alert">{error}</p>}
       {loading && <p className="qf-loading" role="status">جارٍ تحميل الفيديوهات…</p>}
-      {!loading && videos.length === 0 && !error && <div className="qf-empty"><h3>{followingOnly ? 'لا توجد فيديوهات من الحسابات التي تتابعها بعد' : 'لا توجد فيديوهات هنا بعد'}</h3><p>{activeSearch ? 'جرّب عبارة بحث أخرى.' : followingOnly ? 'تابع منشئاً من الصفحة الرئيسية لتظهر مقاطعه المعتمدة هنا.' : 'عد لاحقاً لاكتشاف مقاطع جديدة.'}</p></div>}
+      {!loading && videos.length === 0 && !error && <div className="qf-empty"><h3>{followingOnly ? 'لا توجد فيديوهات من الحسابات التي تتابعها بعد' : 'لا توجد فيديوهات هنا بعد'}</h3><p>{activeSearch ? 'جرّب عبارة بحث أخرى.' : followingOnly ? 'تابع منشئاً من الصفحة الرئيسية لتظهر مقاطعه المعتمدة هنا.' : emptyReason ? emptyReasonMessage(emptyReason) : 'عد لاحقاً لاكتشاف مقاطع جديدة.'}</p>{!followingOnly && !activeSearch && onEditPreferences && <button type="button" className="qf-empty-action" onClick={onEditPreferences}>مراجعة تفضيلات المشاهدة</button>}</div>}
 
       <div className="qf-list" ref={listRef}>
         {videos.map((video) => (
@@ -454,6 +460,18 @@ function formatDate(value: string) {
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'يرجى المحاولة مرة أخرى.';
+}
+
+function emptyReasonMessage(reason: string) {
+  const messages: Record<string, string> = {
+    no_approved_videos: 'لا توجد فيديوهات اجتازت مراجعة الأدمن بعد. لن نعرض فيديو غير معتمد.',
+    no_age_safe_match: 'لا توجد فيديوهات معتمدة مناسبة للفئة العمرية المحددة حالياً.',
+    no_language_match: 'لا توجد فيديوهات معتمدة تطابق اللغات المختارة حالياً.',
+    no_audio_match: 'لا توجد فيديوهات معتمدة تطابق إعدادات الصوت والموسيقى المختارة حالياً.',
+    no_source_match: 'لا توجد فيديوهات معتمدة تطابق مصدر المحتوى المختار حالياً.',
+    preferences_or_categories: 'لا توجد فيديوهات معتمدة تطابق كل تفضيلات وفئات ملف المشاهدة حالياً.',
+  };
+  return messages[reason] ?? 'لا توجد فيديوهات معتمدة تطابق ملف المشاهدة حالياً.';
 }
 
 function getRouteVideoId(): string | null {

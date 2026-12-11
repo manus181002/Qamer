@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { CircleAlert, Film, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound } from 'lucide-react';
+import { CircleAlert, Film, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound, Video } from 'lucide-react';
 import { adminSupabase } from '../lib/adminSupabase';
 import { AdminCommentReview } from './AdminCommentReview';
 import { AdminChoiceManager } from './AdminChoiceManager';
 import { AdminReview } from './AdminReview';
+import { AdminVideoLibrary } from './AdminVideoLibrary';
 import { PhoneAccessAdmin } from './PhoneAccessAdmin';
 
-type Panel = 'videos' | 'phones' | 'choices' | 'comments';
+type Panel = 'videos' | 'library' | 'phones' | 'choices' | 'comments';
 
 type AccountFormProps = {
   bootstrap: boolean;
@@ -190,11 +191,13 @@ export function AdminPortal() {
       </section>
       <nav className="admin-portal-tabs" aria-label="أقسام لوحة الإدارة">
         <button className={panel === 'videos' ? 'active' : ''} type="button" onClick={() => setPanel('videos')}><Film size={16} />مراجعة الفيديوهات</button>
+        <button className={panel === 'library' ? 'active' : ''} type="button" onClick={() => setPanel('library')}><Video size={16} />كل الفيديوهات</button>
         <button className={panel === 'comments' ? 'active' : ''} type="button" onClick={() => setPanel('comments')}><MessageCircle size={16} />التعليقات</button>
         <button className={panel === 'phones' ? 'active' : ''} type="button" onClick={() => setPanel('phones')}><MessageCircle size={16} />طلبات الهاتف</button>
         <button className={panel === 'choices' ? 'active' : ''} type="button" onClick={() => setPanel('choices')}><ListChecks size={16} />اختيارات التسجيل</button>
       </nav>
       {panel === 'videos' && <AdminReview />}
+      {panel === 'library' && <AdminVideoLibrary />}
       {panel === 'comments' && <AdminCommentReview />}
       {panel === 'phones' && <PhoneAccessAdmin />}
       {panel === 'choices' && <AdminChoiceManager />}

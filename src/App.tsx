@@ -10,6 +10,8 @@ import { OnboardingPage } from './components/OnboardingPage';
 import { VideoUpload } from './components/VideoUpload';
 import { VideoFeed } from './components/VideoFeed';
 import { PhoneActivationPage } from './components/PhoneActivationPage';
+import { AudienceSettings } from './components/AudienceSettings';
+import { MyVideoLibrary } from './components/MyVideoLibrary';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
 type AppTab = 'home' | 'following' | 'upload' | 'account';
@@ -114,12 +116,14 @@ export default function App() {
       </header>
       {loadError && <p className="form-error app-load-error" role="alert">{loadError}</p>}
       <div className={`app-page${tab === 'home' || tab === 'following' ? ' app-page-feed' : ''}`}>
-        {(tab === 'home' || tab === 'following') && <VideoFeed profileId={audienceProfile.id} followingOnly={tab === 'following'} />}
+        {(tab === 'home' || tab === 'following') && <VideoFeed profileId={audienceProfile.id} followingOnly={tab === 'following'} onEditPreferences={() => setTab('account')} />}
         {tab === 'upload' && <section className="app-subpage"><div className="subpage-heading"><span className="eyebrow"><Upload size={15} /> مشاركة آمنة</span><h1>ارفع فيديو للمراجعة</h1><p>كل فيديو يظل خاصاً ولا يظهر في الموجز قبل موافقة الأدمن.</p></div><VideoUpload userId={session.user.id} /></section>}
         {tab === 'account' && <AccountPage
+          userId={session.user.id}
           accountName={accountName}
           profile={audienceProfile}
           onSaveName={saveAccountName}
+          onProfileSaved={() => void refreshAudience()}
           onSignOut={() => { if (supabase) void supabase.auth.signOut(); }}
         />}
       </div>
@@ -138,14 +142,18 @@ function NavButton({ active, label, icon, onClick }: { active: boolean; label: s
 }
 
 function AccountPage({
+  userId,
   accountName,
   profile,
   onSaveName,
+  onProfileSaved,
   onSignOut,
 }: {
+  userId: string;
   accountName: string;
   profile: AudienceProfile;
   onSaveName: (name: string) => Promise<{ error: string }>;
+  onProfileSaved: () => void;
   onSignOut: () => void;
 }) {
   const [name, setName] = useState(accountName);
@@ -186,6 +194,13 @@ function AccountPage({
           <div><dt>الفئة العمرية</dt><dd>{ageBandLabel(profile.age_band)}</dd></div>
         </dl>
         <p className="account-private-note"><ShieldCheck size={16} /> هذه التفاصيل خاصة بحسابك ولا تُعرض للمتابعين أو أصحاب الفيديوهات.</p>
+      </section>
+      <AudienceSettings profile={profile} onSaved={onProfileSaved} />
+      <MyVideoLibrary userId={userId} />
+      <section className="account-card vip-coming-soon">
+        <div className="account-card-heading"><span className="account-card-icon"><Bookmark size={20} /></span><div><h2>عضوية VIP</h2><p>الاشتراك والشراء داخل التطبيق غير مفعّلين حالياً.</p></div></div>
+        <p>سيظل هذا الخيار مغلقاً إلى أن نجهز الشروط ووسيلة الدفع وسياسات حماية الأطفال. لا توجد عملية شراء أو تحصيل أموال في هذه النسخة.</p>
+        <button className="secondary-auth-button" type="button" disabled>قريباً — غير متاح للشراء</button>
       </section>
       <section className="account-card app-data-card">
         <div className="account-card-heading"><span className="account-card-icon"><Bookmark size={20} /></span><div><h2>بيانات قمر والخصوصية</h2><p>نبذة عن طريقة استخدام بيانات التطبيق.</p></div></div>
