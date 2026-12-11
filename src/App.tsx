@@ -4,6 +4,8 @@ import { LogOut, MoonStar, ShieldCheck, Sparkles } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { ParentAuth } from './components/ParentAuth';
 import { OnboardingPage } from './components/OnboardingPage';
+import { VideoUpload } from './components/VideoUpload';
+import { AdminReview } from './components/AdminReview';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
 
@@ -14,6 +16,7 @@ export default function App() {
   const [audienceProfile, setAudienceProfile] = useState<AudienceProfile | null>(null);
   const [accountName, setAccountName] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -63,6 +66,15 @@ export default function App() {
     return () => { active = false; };
   }, [session?.user.id]);
 
+  useEffect(() => {
+    if (!supabase || !session?.user.id) { setIsAdmin(false); return; }
+    let active = true;
+    supabase.rpc('is_qamar_admin').then(({ data, error }) => {
+      if (active) setIsAdmin(!error && data === true);
+    });
+    return () => { active = false; };
+  }, [session?.user.id]);
+
   async function refreshAudience() {
     if (!supabase || !session?.user.id) return;
     const { data, error } = await supabase.from('audience_profiles')
@@ -105,6 +117,8 @@ export default function App() {
         <div><span className="eyebrow">الأساس محفوظ</span><h2>تجربة تناسب {audienceProfile.profile_type === 'child' ? 'الطفل' : 'البالغ'}</h2><p>اختيارات المشاهدة محفوظة بحسابك. المرحلة التالية هي عرض الفيديوهات المعتمدة فقط، وإتاحة الرفع للمراجعة الإدارية.</p></div>
         <span className="status-pill">تم حفظ الملف</span>
       </section>
+      <VideoUpload userId={session.user.id} />
+      {isAdmin && <AdminReview />}
       <footer className="footer-note"><ShieldCheck size={16} /><span>يمكن تعديل التفضيلات أو حذف ملف المشاهدة لاحقاً. لا نسجل تشخيصات طبية.</span></footer>
     </main>
   );
