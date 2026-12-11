@@ -6,6 +6,8 @@ import { ParentAuth } from './components/ParentAuth';
 import { OnboardingPage } from './components/OnboardingPage';
 import { VideoUpload } from './components/VideoUpload';
 import { AdminReview } from './components/AdminReview';
+import { PhoneAccessAdmin } from './components/PhoneAccessAdmin';
+import { PhoneActivationPage } from './components/PhoneActivationPage';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
 
@@ -85,10 +87,31 @@ export default function App() {
     setOnboarding(!data);
   }
 
+  if (window.location.pathname === '/activate') return <PhoneActivationPage />;
   if (!supabase) return <SetupRequired />;
   if (loading) return <main className="loading-screen"><div className="brand-mark"><MoonStar size={26} /></div><p>بنجهّز مساحتك الآمنة…</p></main>;
   if (!session) return <ParentAuth />;
-  if (onboarding || !audienceProfile) return <OnboardingPage onCompleted={() => void refreshAudience()} suggestedName={accountName} />;
+  if (onboarding || !audienceProfile) {
+    if (isAdmin) {
+      return (
+        <main className="parent-shell">
+          <header className="topbar">
+            <a className="brand" href="#admin" aria-label="قمر - لوحة الإدارة">
+              <span className="brand-mark"><MoonStar size={25} strokeWidth={1.8} /></span>
+              <span><strong>قمر</strong><small>Qamar</small></span>
+            </a>
+            <div className="account-actions">
+              <span className="secure-label"><ShieldCheck size={16} /> لوحة الإدارة</span>
+              <button className="icon-button" onClick={() => { if (supabase) void supabase.auth.signOut(); }} aria-label="تسجيل الخروج" title="تسجيل الخروج"><LogOut size={18} /></button>
+            </div>
+          </header>
+          <PhoneAccessAdmin />
+          <AdminReview />
+        </main>
+      );
+    }
+    return <OnboardingPage onCompleted={() => void refreshAudience()} suggestedName={accountName} />;
+  }
 
   return (
     <main className="parent-shell">
@@ -118,6 +141,7 @@ export default function App() {
         <span className="status-pill">تم حفظ الملف</span>
       </section>
       <VideoUpload userId={session.user.id} />
+      {isAdmin && <PhoneAccessAdmin />}
       {isAdmin && <AdminReview />}
       <footer className="footer-note"><ShieldCheck size={16} /><span>يمكن تعديل التفضيلات أو حذف ملف المشاهدة لاحقاً. لا نسجل تشخيصات طبية.</span></footer>
     </main>
