@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">علامة قمر</title>
+  <rect width="512" height="512" rx="112" fill="#1e2c54"/>
+  <circle cx="237" cy="258" r="142" fill="#f1c76f"/>
+  <circle cx="300" cy="211" r="135" fill="#1e2c54"/>
+  <path d="M363 106l15 34 36 5-27 24 7 36-31-18-32 18 7-36-27-24 36-5z" fill="#fff4d6"/>
+  <circle cx="139" cy="159" r="8" fill="#fff4d6" opacity=".9"/>
+  <circle cx="157" cy="366" r="6" fill="#f1c76f" opacity=".8"/>
+</svg>

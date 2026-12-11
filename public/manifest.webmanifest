@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "قمر — مساحة آمنة للصغار",
+  "short_name": "قمر",
+  "description": "مساحة آمنة وممتعة للأطفال، بإدارة ولي الأمر.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f7fb",
+  "theme_color": "#1e2c54",
+  "icons": [
+    {
+      "src": "/icons/qamar-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

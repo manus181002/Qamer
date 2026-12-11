@@ -1,6 +1,9 @@
 {
   "rewrites": [
-    { "source": "/activate", "destination": "/" }
+    { "source": "/activate", "destination": "/" },
+    { "source": "/admin", "destination": "/" },
+    { "source": "/admin/(.*)", "destination": "/" },
+    { "source": "/watch/(.*)", "destination": "/" }
   ],
   "headers": [
     {

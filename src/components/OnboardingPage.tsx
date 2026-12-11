@@ -4,6 +4,8 @@ import { Check, ChevronLeft, Ear, Eye, MoonStar, ShieldCheck, Sparkles } from 'l
 import { supabase } from '../lib/supabase';
 
 type Category = { id: string; slug: string; label_ar: string; group_slug: string };
+type ChoiceOption = { id: string; label: string };
+type ChoiceGroup = { id: string; label_ar: string; input_type: 'single' | 'multiple'; is_required: boolean; options: ChoiceOption[]; sort_order: number };
 type ViewerType = 'adult' | 'child';
 type MusicPreference = 'any' | 'with_music' | 'no_music' | 'sound_effects_only' | 'quiet_sounds';
 
@@ -59,19 +61,28 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
   const [sensoryPreferences, setSensoryPreferences] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [choiceGroups, setChoiceGroups] = useState<ChoiceGroup[]>([]);
+  const [choiceSelections, setChoiceSelections] = useState<Record<string, string[]>>({});
+  const [configurationLoading, setConfigurationLoading] = useState(true);
+  const [configurationError, setConfigurationError] = useState('');
   const [guardianConsent, setGuardianConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) { setConfigurationLoading(false); return; }
     let active = true;
-    supabase.from('content_categories').select('id,slug,label_ar,group_slug').eq('is_active', true).order('sort_order')
-      .then(({ data, error: queryError }) => {
-        if (!active) return;
-        if (queryError) setError('تعذر تحميل التصنيفات حالياً. حاول تحديث الصفحة.');
-        else setCategories((data ?? []) as Category[]);
-      });
+    Promise.all([
+      supabase.from('content_categories').select('id,slug,label_ar,group_slug').eq('is_active', true).order('sort_order'),
+      supabase.from('onboarding_choice_groups').select('id,label_ar,input_type,is_required,options,sort_order').eq('is_active', true).order('sort_order'),
+    ]).then(([categoryResult, choiceResult]) => {
+      if (!active) return;
+      if (categoryResult.error) setConfigurationError('تعذر تحميل إعدادات الاختيارات. حاول تحديث الصفحة.');
+      else setCategories((categoryResult.data ?? []) as Category[]);
+      if (choiceResult.error) setConfigurationError('تعذر تحميل أنواع الاختيارات الحالية. حاول تحديث الصفحة.');
+      else setChoiceGroups((choiceResult.data ?? []) as ChoiceGroup[]);
+      setConfigurationLoading(false);
+    });
     return () => { active = false; };
   }, []);
 
@@ -81,12 +92,26 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
     setter(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
   }
 
+  function toggleCustomChoice(group: ChoiceGroup, optionId: string) {
+    setChoiceSelections((current) => {
+      const selected = current[group.id] ?? [];
+      const next = group.input_type === 'single'
+        ? (selected.includes(optionId) ? [] : [optionId])
+        : (selected.includes(optionId) ? selected.filter((item) => item !== optionId) : [...selected, optionId]);
+      return { ...current, [group.id]: next };
+    });
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
+    if (configurationLoading) { setError('جارٍ تحميل اختيارات الإعداد؛ انتظر لحظة ثم حاول مرة أخرى.'); return; }
+    if (configurationError) { setError(configurationError); return; }
     const parsed = onboardingSchema.safeParse({ displayName, viewerType, ageBand, languages, musicPreference });
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'راجع الاختيارات المطلوبة.'); return; }
     if (!supabase) { setError('إعداد Supabase غير مكتمل.'); return; }
+    const missingChoice = choiceGroups.find((group) => group.is_required && !(choiceSelections[group.id]?.length));
+    if (missingChoice) { setError(`اختار قيمة في «${missingChoice.label_ar}» لأنه اختيار إجباري.`); return; }
     if (viewerType === 'child' && !guardianConsent) { setError('لازم ولي الأمر يؤكد إشرافه على ملف الطفل.'); return; }
     if (viewerType === 'adult' && ageBand !== '18_plus') { setError('اختار فئة 18 سنة أو أكثر للملف البالغ.'); return; }
     if (viewerType === 'child' && ageBand === '18_plus') { setError('اختار فئة عمرية من 3 إلى 17 سنة للملف الطفل.'); return; }
@@ -95,12 +120,13 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
 
     setBusy(true);
     const accountKind = viewerType === 'child' ? 'parent' : 'adult';
-    const { error: accountError } = await supabase.from('profiles')
+    const { data: accountProfile, error: accountError } = await supabase.from('profiles')
       .update({ display_name: parsed.data.displayName, account_kind: accountKind })
-      .eq('id', user.id);
-    if (accountError) {
+      .eq('id', user.id).select('id').maybeSingle();
+    if (accountError || !accountProfile) {
       setBusy(false);
-      setError('تعذر حفظ بيانات الحساب. تأكد من تطبيق تحديث قاعدة البيانات ثم حاول مرة أخرى.');
+      console.error('Qamar profile setup failed', accountError?.code, accountError?.message);
+      setError('تعذر تجهيز بيانات الحساب. سجّل الخروج ثم الدخول مرة أخرى، وإذا استمرت المشكلة تواصل مع الأدمن.');
       return;
     }
 
@@ -113,6 +139,7 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
     }).select('id').single();
     if (viewerError || !viewer) {
       setBusy(false);
+      console.error('Qamar audience profile insert failed', viewerError?.code, viewerError?.message);
       setError('تعذر إنشاء ملف المشاهدة. راجع الاختيارات وحاول مرة أخرى.');
       return;
     }
@@ -141,6 +168,17 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
         setError('تعذر حفظ الفئات المختارة. حاول مرة أخرى.');
         return;
       }
+    }
+    const { error: choicesError } = await supabase.rpc('save_audience_choice_answers', {
+      p_audience_profile_id: viewer.id,
+      p_answers: choiceSelections,
+    });
+    if (choicesError) {
+      await supabase.from('audience_profiles').delete().eq('id', viewer.id);
+      setBusy(false);
+      console.error('Qamar custom choice save failed', choicesError.code, choicesError.message);
+      setError('تعذر حفظ الاختيارات الإضافية. راجع الاختيارات وحاول مرة أخرى.');
+      return;
     }
     setBusy(false);
     onCompleted();
@@ -196,8 +234,16 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
           <p className="medical-note">مش محتاجين نعرف تشخيصات زي التوحد أو الصداع النصفي. اختار تفضيلات العرض والصوت مباشرة، وتقدر تغيّرها أو تمسحها في أي وقت.</p>
         </section>
 
+        {choiceGroups.length > 0 && <section className="onboarding-section dynamic-choice-section">
+          <div className="section-title"><span className="section-step">٥</span><div><h2>اختيارات إضافية</h2><p>يحدد الأدمن الحقول والخيارات المتاحة، ويمكن تعديلها لاحقاً.</p></div></div>
+          {choiceGroups.map((group) => <div className="preference-block dynamic-choice-group" key={group.id}>
+            <span className="field-label">{group.label_ar} <span className={group.is_required ? 'required-tag' : 'optional-tag'}>{group.is_required ? 'مطلوب' : 'اختياري'}</span></span>
+            <div className="chip-row">{group.options.map((option) => <button key={option.id} type="button" className={`select-chip ${(choiceSelections[group.id] ?? []).includes(option.id) ? 'selected' : ''}`} aria-pressed={(choiceSelections[group.id] ?? []).includes(option.id)} onClick={() => toggleCustomChoice(group, option.id)}>{option.label}</button>)}</div>
+          </div>)}
+        </section>}
+
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="onboarding-submit"><div className="privacy-note"><ShieldCheck size={17} /><span>هنستخدم الاختيارات لمطابقة المحتوى فقط، ومش هنستخدمها للإعلانات أو استنتاج حالة صحية.</span></div><button className="primary-button" type="submit" disabled={busy}>{busy ? 'جارٍ حفظ اختياراتك…' : 'حفظ ومتابعة'} <ChevronLeft size={18} /></button></div>
+        <div className="onboarding-submit"><div className="privacy-note"><ShieldCheck size={17} /><span>هنستخدم الاختيارات لمطابقة المحتوى فقط، ومش هنستخدمها للإعلانات أو استنتاج حالة صحية.</span></div><button className="primary-button" type="submit" disabled={busy || configurationLoading}>{busy ? 'جارٍ حفظ اختياراتك…' : configurationLoading ? 'جارٍ تحميل الاختيارات…' : 'حفظ ومتابعة'} <ChevronLeft size={18} /></button></div>
       </form>
     </main>
   );

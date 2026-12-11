@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, CircleAlert, Copy, MessageCircle, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { adminSupabase } from '../lib/adminSupabase';
+
+const supabase = adminSupabase;
 
 type PhoneRequest = {
   id: string;

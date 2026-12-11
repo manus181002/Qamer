@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, CircleAlert, Film, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { adminSupabase } from '../lib/adminSupabase';
+
+const supabase = adminSupabase;
 
 type PendingVideo = {
   id: string;
