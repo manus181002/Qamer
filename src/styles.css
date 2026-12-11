@@ -303,6 +303,8 @@ button { cursor: pointer; }
 .qf-action svg { filter: drop-shadow(0 1px 3px #0008); }
 .qf-action span { max-width: 58px; overflow: hidden; color: #fff; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .qf-action.qf-is-active { color: #f3cd70; border-color: #e9c56b77; background: #162342c9; }
+.qf-play-toggle { position: absolute; z-index: 4; top: 50%; left: 50%; display: grid; place-items: center; width: 68px; height: 68px; padding: 0 0 0 3px; color: #fff; background: #0b1227a8; border: 1px solid #ffffff80; border-radius: 50%; box-shadow: 0 8px 28px #0006; transform: translate(-50%, -50%); }
+.qf-play-toggle:focus-visible, .qf-action:focus-visible, .app-nav-button:focus-visible, .qf-search button:focus-visible { outline: 3px solid #f1d68f; outline-offset: 3px; }
 .qf-inline-message { position: absolute; z-index: 4; right: 10px; bottom: 10px; left: 10px; margin: 0; padding: 7px 10px; color: #fff2cc; background: #101a32dc; border-radius: 9px; font-size: 10px; }
 .qf-loading, .qf-error, .qf-empty { margin: 11px; padding: 14px; color: #c9d2e3; background: #ffffff0b; border-radius: 12px; font-size: 11px; line-height: 1.8; text-align: center; }
 .qf-error { color: #ffcbcb; background: #872f3b55; }
@@ -349,3 +351,91 @@ button { cursor: pointer; }
   .admin-account-form { padding: 17px 14px; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) { .qf-list { scroll-behavior: auto; } }
+
+
+/* Qamar mobile-first app shell: immersive vertical feed, persistent section navigation. */
+.qamar-app-shell { display: flex; flex-direction: column; width: 100%; height: 100dvh; min-height: 100dvh; overflow: hidden; color: #17213f; background: #080e20; }
+.app-topbar { position: relative; z-index: 10; display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: max(7px, env(safe-area-inset-top, 0px)) clamp(14px, 3vw, 26px) 7px; color: #fff; background: #101a32; border-bottom: 1px solid #ffffff12; }
+.app-brand-button { padding: 0; color: inherit; background: none; border: 0; text-align: right; }
+.app-brand-button .brand-mark { width: 40px; height: 40px; border-radius: 13px; }
+.app-brand-button strong { font-size: 17px; }
+.app-brand-button small { color: #aab5ca; font-size: 9px; }
+.app-topbar-actions { display: flex; align-items: center; gap: 10px; }
+.app-topbar .secure-label { color: #c7d4c9; font-size: 10px; }
+.app-topbar .icon-button { width: 38px; height: 38px; color: #dce4f2; background: #ffffff0b; border-color: #ffffff1b; border-radius: 12px; }
+.app-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: #f6f7fb; }
+.app-page-feed { display: flex; overflow: hidden; background: #080e20; }
+.app-load-error { position: absolute; z-index: 20; top: 62px; right: 14px; left: 14px; }
+.app-bottom-nav { position: relative; z-index: 12; display: flex; flex: 0 0 auto; align-items: stretch; justify-content: space-around; min-height: calc(62px + env(safe-area-inset-bottom)); padding: 4px 8px env(safe-area-inset-bottom); background: #101a32; border-top: 1px solid #ffffff17; }
+.app-nav-button { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 4px 2px; color: #aab5ca; background: transparent; border: 0; border-radius: 12px; font: inherit; }
+.app-nav-button span { font-size: 9px; line-height: 1.25; white-space: nowrap; }
+.app-nav-button.active { color: #f1d68f; }
+.app-nav-button.active::before { position: absolute; top: 1px; left: 50%; width: 28px; height: 2px; content: ''; background: #e8c66f; border-radius: 5px; transform: translateX(-50%); }
+.app-subpage { width: min(100%, 820px); margin: 0 auto; padding: 27px clamp(16px, 4vw, 34px) 36px; }
+.subpage-heading { margin-bottom: 18px; }
+.subpage-heading h1 { margin: 8px 0 4px; color: #172448; font-size: clamp(23px, 4vw, 31px); font-weight: 800; }
+.subpage-heading p { margin: 0; color: #75819a; font-size: 12px; line-height: 1.8; }
+.app-subpage .video-workspace { margin-top: 0; }
+.account-page { display: grid; gap: 14px; align-content: start; }
+.account-page .subpage-heading { margin-bottom: 2px; }
+.account-card { padding: 20px; background: #fff; border: 1px solid #e8ecf3; border-radius: 19px; box-shadow: 0 8px 24px #1b2a4c08; }
+.account-card-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.account-card-icon { display: grid; flex: 0 0 auto; place-items: center; width: 43px; height: 43px; color: #92702a; background: #faf3e5; border-radius: 14px; }
+.account-card-heading h2 { margin: 0 0 3px; color: #1d294b; font-size: 14px; }
+.account-card-heading p { margin: 0; color: #838ea3; font-size: 10px; line-height: 1.7; }
+.account-name-form { display: grid; gap: 8px; }
+.account-name-form .field-label { margin: 0 0 2px; }
+.account-save-button { justify-self: start; min-width: 120px; min-height: 40px; }
+.account-private-note { display: flex; align-items: flex-start; gap: 8px; margin: 13px 0 0; padding: 10px 11px; color: #54705c; background: #f0f7f1; border-radius: 10px; font-size: 10px; line-height: 1.7; }
+.account-private-note svg { flex: 0 0 auto; }
+.profile-summary { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 0; }
+.profile-summary > div { min-width: 0; padding: 11px; background: #f8f9fc; border: 1px solid #edf0f5; border-radius: 11px; }
+.profile-summary dt { margin-bottom: 5px; color: #8791a6; font-size: 9px; }
+.profile-summary dd { margin: 0; color: #293653; font-size: 11px; font-weight: 800; line-height: 1.6; }
+.app-data-card ul { display: grid; gap: 8px; margin: 0; padding: 0 18px 0 0; color: #69758e; font-size: 10px; line-height: 1.8; }
+.app-data-card li::marker { color: #b48c37; }
+.signout-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 45px; color: #9b424a; background: #fff; border: 1px solid #f0dfe1; border-radius: 12px; font: inherit; font-size: 11px; font-weight: 800; }
+.qamar-app-shell > .app-page-feed .qf-feed { display: flex; flex: 1; flex-direction: column; width: 100%; max-width: none; height: 100%; min-height: 0; margin: 0; overflow: hidden; border: 0; border-radius: 0; box-shadow: none; }
+.qamar-app-shell > .app-page-feed .qf-header { flex: 0 0 auto; min-height: 76px; padding: 10px clamp(13px, 3vw, 25px); }
+.qamar-app-shell > .app-page-feed .qf-heading { font-size: 16px; }
+.qamar-app-shell > .app-page-feed .qf-subheading { max-width: 48vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qamar-app-shell > .app-page-feed .qf-search { width: min(52%, 410px); }
+.qamar-app-shell > .app-page-feed .qf-list { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; max-height: none; overflow-x: hidden; padding: 0; gap: 0; scroll-snap-type: y mandatory; }
+.qamar-app-shell > .app-page-feed .qf-card { flex: 0 0 100%; align-self: center; width: min(100%, 540px); height: 100%; min-height: 0; }
+.qamar-app-shell > .app-page-feed .qf-stage { height: 100%; min-height: 0; border-radius: 0; border-top: 0; border-bottom: 0; }
+.qamar-app-shell > .app-page-feed .qf-video { object-fit: cover; }
+.qamar-app-shell > .app-page-feed .qf-actions { right: 14px; bottom: 82px; }
+.qamar-app-shell > .app-page-feed .qf-action { min-width: 46px; }
+.qamar-app-shell > .app-page-feed .qf-load-more { margin-top: 8px; }
+@media (min-width: 900px) {
+  .qamar-app-shell > .app-page-feed .qf-header { padding-right: max(24px, calc((100vw - 1080px) / 2)); padding-left: max(24px, calc((100vw - 1080px) / 2)); }
+  .qamar-app-shell > .app-page-feed .qf-card { width: min(100%, 540px); }
+}
+@media (max-width: 650px) {
+  .app-topbar { min-height: 54px; padding: max(5px, env(safe-area-inset-top, 0px)) 12px 5px; }
+  .app-brand-button .brand-mark { width: 37px; height: 37px; }
+  .app-topbar .secure-label { max-width: 135px; overflow: hidden; font-size: 9px; white-space: nowrap; }
+  .app-topbar .icon-button { width: 35px; height: 35px; }
+  .app-bottom-nav { min-height: calc(58px + env(safe-area-inset-bottom)); padding-right: 4px; padding-left: 4px; }
+  .app-nav-button span { font-size: 8px; }
+  .app-subpage { padding: 20px 14px 24px; }
+  .account-card { padding: 16px 14px; border-radius: 16px; }
+  .profile-summary { grid-template-columns: 1fr; }
+  .profile-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .profile-summary dt { margin: 0; }
+  .qamar-app-shell > .app-page-feed .qf-header { align-items: center; flex-direction: row; gap: 10px; min-height: 92px; padding: 8px 11px; }
+  .qamar-app-shell > .app-page-feed .qf-heading-copy { flex: 0 0 auto; max-width: 40%; }
+  .qamar-app-shell > .app-page-feed .qf-heading { margin: 1px 0; font-size: 14px; }
+  .qamar-app-shell > .app-page-feed .qf-eyebrow { font-size: 8px; }
+  .qamar-app-shell > .app-page-feed .qf-subheading { max-width: 36vw; font-size: 8px; }
+  .qamar-app-shell > .app-page-feed .qf-search { flex: 1; width: auto; min-width: 0; min-height: 39px; padding: 0 7px; }
+  .qamar-app-shell > .app-page-feed .qf-search input { height: 36px; font-size: 10px; }
+  .qamar-app-shell > .app-page-feed .qf-search button { min-height: 28px; padding: 4px 7px; font-size: 9px; }
+  .qamar-app-shell > .app-page-feed .qf-actions { right: 9px; bottom: 50px; gap: 7px; }
+  .qamar-app-shell > .app-page-feed .qf-action { min-width: 41px; padding: 4px 2px; border-radius: 12px; }
+  .qamar-app-shell > .app-page-feed .qf-action svg { width: 19px; height: 19px; }
+  .qamar-app-shell > .app-page-feed .qf-action span { max-width: 55px; font-size: 8px; }
+  .qamar-app-shell > .app-page-feed .qf-video-caption { padding: 48px 14px 12px; }
+  .qamar-app-shell > .app-page-feed .qf-video-title, .qamar-app-shell > .app-page-feed .qf-description, .qamar-app-shell > .app-page-feed .qf-date { margin-right: 58px; }
+}
+@media (prefers-reduced-motion: reduce) { .app-page-feed .qf-list { scroll-behavior: auto; } }

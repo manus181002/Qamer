@@ -32,29 +32,39 @@ Deno.serve(async (req: Request) => {
     if (admins?.length) return json(req, { error: "admin_setup_already_used" }, 409);
     if (!safeEqual(setupCode, expectedCode) || phone !== expectedPhone) return json(req, { error: "invalid_setup_code_or_phone" }, 403);
 
-    const claimToken = crypto.randomUUID();
-    const { data: claimed, error: claimError } = await client.rpc("claim_qamar_admin_bootstrap", { p_claim_token: claimToken });
+    const bootstrapToken = crypto.randomUUID();
+    const { data: claimed, error: claimError } = await client.rpc("claim_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
     if (claimError || claimed !== true) return json(req, { error: "admin_setup_already_used" }, 409);
+
+    const provisioningToken = crypto.randomUUID();
+    const { data: phoneClaimed, error: phoneClaimError } = await client.rpc("claim_qamar_admin_phone_provisioning", {
+      p_phone: phone,
+      p_claim_token: provisioningToken,
+    });
+    if (phoneClaimError || phoneClaimed !== true) {
+      await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
+      return json(req, { error: "admin_setup_unavailable" }, 503);
+    }
 
     const { data: created, error: createError } = await client.auth.admin.createUser({
       phone,
       password,
       phone_confirm: true,
-      app_metadata: { qamar_admin_provisioning: "true" },
     });
+    await client.rpc("release_qamar_admin_phone_provisioning", { p_phone: phone, p_claim_token: provisioningToken });
     if (createError || !created.user) {
-      await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: claimToken });
+      await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
       return json(req, { error: "account_creation_failed" }, 409);
     }
 
     const { error: grantError } = await client.from("qamar_admins").insert({ user_id: created.user.id });
     if (grantError) {
       await client.auth.admin.deleteUser(created.user.id);
-      await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: claimToken });
+      await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
       return json(req, { error: "admin_role_grant_failed" }, 500);
     }
 
-    await client.rpc("finish_qamar_admin_bootstrap", { p_claim_token: claimToken });
+    await client.rpc("finish_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
 
     return json(req, { success: true });
   } catch {

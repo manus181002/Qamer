@@ -24,12 +24,19 @@ Deno.serve(async (req: Request) => {
     if (!ipAllowed || !actorAllowed) return json(req, { error: "rate_limited" }, 429);
     if (!safeEqual(setupCode, expectedCode)) return json(req, { error: "invalid_setup_code" }, 403);
 
+    const provisioningToken = crypto.randomUUID();
+    const { data: phoneClaimed, error: phoneClaimError } = await actor.client.rpc("claim_qamar_admin_phone_provisioning", {
+      p_phone: phone,
+      p_claim_token: provisioningToken,
+    });
+    if (phoneClaimError || phoneClaimed !== true) return json(req, { error: "admin_account_creation_unavailable" }, 503);
+
     const { data: created, error: createError } = await actor.client.auth.admin.createUser({
       phone,
       password,
       phone_confirm: true,
-      app_metadata: { qamar_admin_provisioning: "true" },
     });
+    await actor.client.rpc("release_qamar_admin_phone_provisioning", { p_phone: phone, p_claim_token: provisioningToken });
     if (createError || !created.user) return json(req, { error: "account_creation_failed" }, 409);
 
     const { error: grantError } = await actor.client.from("qamar_admins").insert({ user_id: created.user.id });

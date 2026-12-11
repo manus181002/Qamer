@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Bookmark, Heart, MessageCircle, Search, Share2, Volume2, VolumeX, X } from 'lucide-react';
+import { Bookmark, Heart, MessageCircle, Play, Search, Share2, UserCheck, UserPlus, Volume2, VolumeX, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 type FeedRow = {
@@ -12,14 +12,16 @@ type FeedRow = {
   comment_count: number;
   viewer_liked: boolean;
   viewer_saved: boolean;
+  viewer_follows_creator: boolean;
+  can_follow_creator: boolean;
 };
 
 type FeedVideo = FeedRow & { videoUrl: string | null; mediaError?: string };
 type CommentRow = { id: string; body: string; created_at: string };
-type Props = { profileId: string };
+type Props = { profileId: string; followingOnly?: boolean };
 const PAGE_SIZE = 20;
 
-export function VideoFeed({ profileId }: Props) {
+export function VideoFeed({ profileId, followingOnly = false }: Props) {
   const [search, setSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [videos, setVideos] = useState<FeedVideo[]>([]);
@@ -29,7 +31,10 @@ export function VideoFeed({ profileId }: Props) {
   const [error, setError] = useState('');
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [manuallyPausedVideoId, setManuallyPausedVideoId] = useState<string | null>(null);
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [followBusyIds, setFollowBusyIds] = useState<Record<string, boolean>>({});
+  const [feedVersion, setFeedVersion] = useState(0);
   const [commentVideoId, setCommentVideoId] = useState<string | null>(null);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -40,6 +45,8 @@ export function VideoFeed({ profileId }: Props) {
   const generationRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const paginationRef = useRef<HTMLButtonElement | null>(null);
   const routeVideoId = getRouteVideoId();
 
   const signedRows = useCallback(async (rows: FeedRow[]): Promise<FeedVideo[]> => {
@@ -65,6 +72,7 @@ export function VideoFeed({ profileId }: Props) {
     setError('');
     setActionErrors({});
     setActiveVideoId(null);
+    setManuallyPausedVideoId(null);
     setLoading(true);
 
     void (async () => {
@@ -75,12 +83,13 @@ export function VideoFeed({ profileId }: Props) {
         }
         return;
       }
-      const { data, error: rpcError } = await supabase.rpc('get_qamar_feed', {
+      const { data, error: rpcError } = await supabase.rpc('get_qamar_feed_v2', {
         p_profile_id: profileId,
         p_search: activeSearch.trim() || null,
         p_limit: PAGE_SIZE,
         p_offset: 0,
         p_video_id: routeVideoId,
+        p_following_only: followingOnly,
       });
       if (rpcError) {
         if (generation === generationRef.current) {
@@ -104,9 +113,9 @@ export function VideoFeed({ profileId }: Props) {
     });
 
     return () => { generationRef.current += 1; };
-  }, [profileId, activeSearch, routeVideoId, signedRows]);
+  }, [profileId, activeSearch, routeVideoId, followingOnly, feedVersion, signedRows]);
 
-  const loadMore = async () => {
+  const loadMore = useCallback(async () => {
     if (!supabase || loadingMoreRef.current || !hasMore) return;
     const generation = generationRef.current;
     const offset = videos.length;
@@ -114,12 +123,13 @@ export function VideoFeed({ profileId }: Props) {
     setLoadingMore(true);
     setError('');
     try {
-      const { data, error: rpcError } = await supabase.rpc('get_qamar_feed', {
+      const { data, error: rpcError } = await supabase.rpc('get_qamar_feed_v2', {
         p_profile_id: profileId,
         p_search: activeSearch.trim() || null,
         p_limit: PAGE_SIZE,
         p_offset: offset,
         p_video_id: routeVideoId,
+        p_following_only: followingOnly,
       });
       if (generation !== generationRef.current) return;
       if (rpcError) {
@@ -138,7 +148,18 @@ export function VideoFeed({ profileId }: Props) {
       loadingMoreRef.current = false;
       if (generation === generationRef.current) setLoadingMore(false);
     }
-  };
+  }, [activeSearch, followingOnly, hasMore, profileId, routeVideoId, signedRows, videos.length]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    const sentinel = paginationRef.current;
+    if (!list || !sentinel || !hasMore || loading || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+    }, { root: list, rootMargin: '0px 0px 100% 0px', threshold: 0 });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore, loading, videos.length]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -162,13 +183,17 @@ export function VideoFeed({ profileId }: Props) {
   useEffect(() => {
     for (const video of Object.values(videoRefs.current)) {
       if (!video) continue;
-      if (video.dataset.videoId === activeVideoId) {
-        void video.play().catch(() => { /* قد يمنع المتصفح التشغيل التلقائي. */ });
+      if (video.dataset.videoId === activeVideoId && manuallyPausedVideoId !== activeVideoId) {
+        void video.play().catch(() => setManuallyPausedVideoId(video.dataset.videoId ?? null));
       } else {
         video.pause();
       }
     }
-  }, [activeVideoId, soundEnabled, videos]);
+  }, [activeVideoId, manuallyPausedVideoId, soundEnabled, videos]);
+
+  useEffect(() => {
+    setManuallyPausedVideoId(null);
+  }, [activeVideoId]);
 
   useEffect(() => {
     if (!routeVideoId || videos.length === 0) return;
@@ -249,6 +274,23 @@ export function VideoFeed({ profileId }: Props) {
     }));
   };
 
+  const toggleCreatorFollow = async (video: FeedVideo) => {
+    if (!supabase || !video.can_follow_creator) return;
+    setActionErrors((current) => ({ ...current, [video.id]: '' }));
+    setFollowBusyIds((current) => ({ ...current, [video.id]: true }));
+    const { error: followError } = await supabase.rpc('toggle_qamar_creator_follow', {
+      p_video_id: video.id,
+      p_profile_id: profileId,
+    });
+    if (followError) {
+      setActionErrors((current) => ({ ...current, [video.id]: `تعذر تحديث المتابعة: ${followError.message}` }));
+      setFollowBusyIds((current) => ({ ...current, [video.id]: false }));
+      return;
+    }
+    setFeedVersion((current) => current + 1);
+    setFollowBusyIds((current) => ({ ...current, [video.id]: false }));
+  };
+
   const openComments = (videoId: string) => setCommentVideoId(videoId);
 
   const sendComment = async (event: FormEvent<HTMLFormElement>) => {
@@ -296,9 +338,9 @@ export function VideoFeed({ profileId }: Props) {
     <section className="qf-feed" dir="rtl" aria-label="موجز الفيديوهات القصيرة">
       <header className="qf-header">
         <div className="qf-heading-copy">
-          <span className="qf-eyebrow">مساحة قمر</span>
-          <h2 className="qf-heading">لقطات ومقاطع</h2>
-          <p className="qf-subheading">شاهد، تفاعل، وشارك ما يلهمك.</p>
+          <span className="qf-eyebrow">{followingOnly ? 'مساحة المتابعة' : 'مساحة قمر'}</span>
+          <h2 className="qf-heading">{followingOnly ? 'المتابَعون' : 'لقطات ومقاطع'}</h2>
+          <p className="qf-subheading">{followingOnly ? 'فيديوهات معتمدة من الحسابات التي تتابعها.' : 'شاهد، تفاعل، وشارك ما يلهمك.'}</p>
         </div>
         <form className="qf-search" role="search" onSubmit={submitSearch}>
           <label className="qf-sr-only" htmlFor="qf-search-input">ابحث في الفيديوهات</label>
@@ -310,9 +352,9 @@ export function VideoFeed({ profileId }: Props) {
 
       {error && <p className="qf-error" role="alert">{error}</p>}
       {loading && <p className="qf-loading" role="status">جارٍ تحميل الفيديوهات…</p>}
-      {!loading && videos.length === 0 && !error && <div className="qf-empty"><h3>لا توجد فيديوهات هنا بعد</h3><p>{activeSearch ? 'جرّب عبارة بحث أخرى.' : 'عد لاحقاً لاكتشاف مقاطع جديدة.'}</p></div>}
+      {!loading && videos.length === 0 && !error && <div className="qf-empty"><h3>{followingOnly ? 'لا توجد فيديوهات من الحسابات التي تتابعها بعد' : 'لا توجد فيديوهات هنا بعد'}</h3><p>{activeSearch ? 'جرّب عبارة بحث أخرى.' : followingOnly ? 'تابع منشئاً من الصفحة الرئيسية لتظهر مقاطعه المعتمدة هنا.' : 'عد لاحقاً لاكتشاف مقاطع جديدة.'}</p></div>}
 
-      <div className="qf-list">
+      <div className="qf-list" ref={listRef}>
         {videos.map((video) => (
           <article className="qf-card" data-video-id={video.id} key={video.id}>
             <div className="qf-stage">
@@ -329,14 +371,14 @@ export function VideoFeed({ profileId }: Props) {
                   controlsList="nodownload noplaybackrate noremoteplayback"
                   disablePictureInPicture
                   aria-label={video.title}
-                  onClick={(event) => {
-                    const player = event.currentTarget;
-                    if (player.paused) void player.play().catch(() => undefined);
-                    else player.pause();
+                  onClick={() => {
+                    if (activeVideoId !== video.id) return;
+                    setManuallyPausedVideoId((current) => current === video.id ? null : video.id);
                   }}
                   onError={() => setActionErrors((current) => ({ ...current, [video.id]: 'تعذر تشغيل الفيديو. قد تكون صلاحية رابط المشاهدة انتهت؛ أعد تحميل الموجز.' }))}
                 />
               ) : <div className="qf-media-error" role="status">{video.mediaError ?? 'الفيديو غير متاح حالياً.'}</div>}
+              {video.videoUrl && manuallyPausedVideoId === video.id && <button className="qf-play-toggle" type="button" onClick={() => setManuallyPausedVideoId(null)} aria-label="استئناف تشغيل الفيديو"><Play size={28} fill="currentColor" aria-hidden="true" /></button>}
               <div className="qf-video-caption">
                 <h3 className="qf-video-title">{video.title}</h3>
                 {video.description && <p className="qf-description">{video.description}</p>}
@@ -355,6 +397,9 @@ export function VideoFeed({ profileId }: Props) {
                 <button className="qf-action" type="button" onClick={() => void shareVideo(video)} aria-label="مشاركة رابط المشاهدة">
                   <Share2 size={22} aria-hidden="true" /><span>مشاركة</span>
                 </button>
+                {video.can_follow_creator && <button className={`qf-action${video.viewer_follows_creator ? ' qf-is-active' : ''}`} type="button" onClick={() => void toggleCreatorFollow(video)} disabled={followBusyIds[video.id]} aria-pressed={video.viewer_follows_creator} aria-label={video.viewer_follows_creator ? 'إلغاء متابعة المنشئ' : 'متابعة المنشئ'}>
+                  {video.viewer_follows_creator ? <UserCheck size={21} aria-hidden="true" /> : <UserPlus size={21} aria-hidden="true" />}<span>{followBusyIds[video.id] ? 'جارٍ التحديث' : video.viewer_follows_creator ? 'تتابع' : 'متابعة'}</span>
+                </button>}
                 <button className="qf-action" type="button" onClick={() => {
                   const next = !soundEnabled;
                   setSoundEnabled(next);
@@ -372,9 +417,8 @@ export function VideoFeed({ profileId }: Props) {
             {actionErrors[video.id] && <p className="qf-inline-message" role="status">{actionErrors[video.id]}</p>}
           </article>
         ))}
+        {hasMore && <button ref={paginationRef} className="qf-load-more qf-feed-pagination" type="button" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? 'جارٍ تحميل المزيد…' : 'تحميل المزيد'}</button>}
       </div>
-
-      {hasMore && !loading && <button className="qf-load-more" type="button" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? 'جارٍ تحميل المزيد…' : 'تحميل المزيد'}</button>}
 
       {commentVideoId && (
         <div className="qf-sheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommentVideoId(null); }}>

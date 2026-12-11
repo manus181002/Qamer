@@ -82,7 +82,7 @@ export function AdminPortal() {
       password: loginPassword,
     });
     setLoginBusy(false);
-    if (loginError) setError('تعذر الدخول. تحقق من رقم الهاتف وكلمة المرور ومن أن الحساب أدمن معتمد.');
+    if (loginError) setError('تعذر الدخول. إذا لم يُنشأ حساب الأدمن بعد، ابدأ من «إعداد أول حساب أدمن»؛ كلمة مرور الدخول هي كلمة المرور القوية التي اخترتها عند الإنشاء، وليست رمز الإعداد.');
   }
 
   async function signOut() {
@@ -100,7 +100,8 @@ export function AdminPortal() {
       body: { phone: phone.trim(), password, setupCode },
     });
     if (functionError || data?.success !== true) {
-      setError(typeof data?.error === 'string' ? data.error : 'تعذر إعداد أول حساب أدمن. قد تكون بوابة الإعداد الخادمية غير مهيأة أو تم إنشاء أدمن بالفعل.');
+      const code = await readFunctionErrorCode(functionError, data);
+      setError(adminFunctionErrorText(code, true));
       return false;
     }
     const { error: signInError } = await adminSupabase.auth.signInWithPassword({ phone: phone.trim(), password });
@@ -119,7 +120,8 @@ export function AdminPortal() {
       body: { phone: phone.trim(), password, setupCode },
     });
     if (functionError || data?.success !== true) {
-      setError(typeof data?.error === 'string' ? data.error : 'تعذر إنشاء حساب الأدمن. تحقق من صلاحيتك وإعداد Edge Function.');
+      const code = await readFunctionErrorCode(functionError, data);
+      setError(adminFunctionErrorText(code, false));
       return false;
     }
     return true;
@@ -225,6 +227,36 @@ function AdminAccessShell({ title, subtitle, children }: { title: string; subtit
       </section>
     </main>
   );
+}
+
+async function readFunctionErrorCode(error: unknown, data: unknown): Promise<string | null> {
+  if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string') return data.error;
+  if (error && typeof error === 'object' && 'context' in error && error.context instanceof Response) {
+    try {
+      const body: unknown = await error.context.clone().json();
+      if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string') return body.error;
+    } catch { /* لا نعرض تفاصيل الاستجابة الخام. */ }
+  }
+  return null;
+}
+
+function adminFunctionErrorText(code: string | null, bootstrap: boolean) {
+  const messages: Record<string, string> = {
+    admin_setup_not_configured: 'إعداد الخادم غير مكتمل. تحقق من وجود سر رمز الإعداد ورقم الهاتف المسموح في Supabase Functions Secrets.',
+    invalid_setup_code_or_phone: 'رقم الهاتف أو رمز الإعداد لا يطابق القيمة المحفوظة في Supabase. أدخل رقم الهاتف الدولي نفسه.',
+    invalid_setup_code: 'رمز الإعداد غير صحيح.',
+    admin_setup_already_used: 'تم إنشاء أدمن بالفعل أو أن هناك محاولة إعداد أخرى قيد التنفيذ.',
+    rate_limited: 'تم تجاوز عدد المحاولات المسموح. انتظر قبل المحاولة مجدداً.',
+    invalid_account_details: 'بيانات الحساب غير مطابقة للشروط. استخدم كلمة مرور من 12 حرفاً على الأقل تشمل حرفاً كبيراً وصغيراً ورقماً.',
+    account_creation_failed: 'رفضت خدمة المصادقة إنشاء الحساب. تأكد من أن رقم الهاتف غير مستخدم وأن تحديث حماية الهاتف مطبق.',
+    admin_role_grant_failed: 'أُنشئ حساب المصادقة لكن تعذر منحه صلاحية الأدمن. تواصل مع مالك المشروع قبل إعادة المحاولة.',
+    admin_setup_unavailable: 'تعذر الوصول إلى قاعدة إعداد الأدمن. تحقق من تطبيق تحديثات قاعدة البيانات وإعداد أسرار Supabase.',
+    admin_required: 'يلزم تسجيل الدخول بحساب أدمن معتمد لإنشاء حساب إضافي.',
+    admin_account_creation_unavailable: 'تعذر تشغيل إنشاء حساب الأدمن. تحقق من تحديث قاعدة البيانات ودالة Supabase.',
+  };
+  return (code && messages[code]) || (bootstrap
+    ? 'تعذر إعداد أول حساب أدمن. تحقق من إعداد أسرار Supabase ثم حاول مجدداً.'
+    : 'تعذر إنشاء حساب الأدمن. تحقق من صلاحيتك وإعداد Supabase ثم حاول مجدداً.');
 }
 
 function AccountForm({ bootstrap, onCompleted }: AccountFormProps) {
