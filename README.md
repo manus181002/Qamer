@@ -6,16 +6,22 @@
 
 - Node.js 20 أو أحدث.
 - مشروع Supabase نشط مع تفعيل Phone Auth وإعداد مزود SMS صالح.
-- متغيرا البيئة `VITE_SUPABASE_URL` و`VITE_SUPABASE_ANON_KEY`.
+- رابط Supabase ومفتاح عميل عام (Publishable أو anon).
 
 ## التشغيل المحلي
 
 ```bash
 cp .env.example .env.local
-# املأ قيم Supabase العامة في .env.local
+# املأ متغيرات Supabase العامة في .env.local
 npm install
 npm run dev
 ```
+
+## ربط متغيرات Supabase مع Vite وVercel
+
+يدعم إعداد Vite أسماء المتغيرات التي يضيفها تكامل Supabase في Vercel، ومنها `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`SUPABASE_ANON_KEY`، وكذلك صيغ `NEXT_PUBLIC_SUPABASE_*` وصيغ `VITE_SUPABASE_*` المحلية. عند وجود أكثر من مفتاح عام، يُفضّل مفتاح Publishable، ثم يُستخدم مفتاح anon كخيار توافق.
+
+يتم تضمين رابط المشروع والمفتاح العام المختار فقط في حزمة المتصفح. لا يُستخدم `SUPABASE_SERVICE_ROLE_KEY` أو `SUPABASE_SECRET_KEY` أو أسرار JWT أو متغيرات `POSTGRES_*` في الواجهة، ولا تُمرر إلى إعداد Vite.
 
 ## قاعدة البيانات
 
@@ -28,6 +34,7 @@ Migration المرحلة الأولى موجودة في `supabase/migrations/202
 ## الحالة الحالية
 
 - اكتمل أساس تطبيق الواجهة وتسجيل ولي الأمر والتحقق من OTP.
+- دعم أسماء متغيرات Supabase المضافة تلقائياً إلى Vercel أُضيف في إعداد البناء.
 - تفعيل OTP يعتمد على إعداد مزود الرسائل في مشروع Supabase.
 - ميزات الأطفال والفيديو والإدارة والمطابقة وPWA خارج نطاق المرحلة الأولى، ولم تُنفّذ بعد.
 - المشروع غير مُعلن جاهزاً للإطلاق العام؛ يتطلب ذلك إكمال المراحل التالية، واختبارات الأمان والخصوصية ومراجعة قانونية للأسواق المستهدفة.
