@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { consumeLimit, json, parseBody, preflight, requestIp, safeEqual, serviceClient, validPassword, validPhone } from "../_shared/admin-utils.ts";
+import { consumeLimit, createPhoneAdminAuthUser, json, parseBody, preflight, requestIp, safeEqual, serviceClient, validPassword, validPhone } from "../_shared/admin-utils.ts";
 
 Deno.serve(async (req: Request) => {
   const blocked = preflight(req);
@@ -22,8 +22,8 @@ Deno.serve(async (req: Request) => {
     const client = serviceClient();
     const ip = requestIp(req);
     const [ipAllowed, phoneAllowed] = await Promise.all([
-      consumeLimit(client, "ip", `qamar-admin-bootstrap-recovery-20261212:${ip}`, 5),
-      consumeLimit(client, "phone", `qamar-admin-bootstrap-recovery-20261212:${phone}`, 3),
+      consumeLimit(client, "ip", `qamar-admin-bootstrap-email-retry-20261212:${ip}`, 5),
+      consumeLimit(client, "phone", `qamar-admin-bootstrap-email-retry-20261212:${phone}`, 3),
     ]);
     if (!ipAllowed || !phoneAllowed) return json(req, { error: "rate_limited" }, 429);
 
@@ -36,31 +36,15 @@ Deno.serve(async (req: Request) => {
     const { data: claimed, error: claimError } = await client.rpc("claim_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
     if (claimError || claimed !== true) return json(req, { error: "admin_setup_already_used" }, 409);
 
-    const provisioningToken = crypto.randomUUID();
-    const { data: phoneClaimed, error: phoneClaimError } = await client.rpc("claim_qamar_admin_phone_provisioning", {
-      p_phone: phone,
-      p_claim_token: provisioningToken,
-    });
-    if (phoneClaimError || phoneClaimed !== true) {
-      await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
-      return json(req, { error: "admin_setup_unavailable" }, 503);
-    }
-
-    const { data: created, error: createError } = await client.auth.admin.createUser({
-      phone,
-      password,
-      phone_confirm: true,
-      app_metadata: { qamar_admin_provisioning: "true" },
-    });
-    await client.rpc("release_qamar_admin_phone_provisioning", { p_phone: phone, p_claim_token: provisioningToken });
-    if (createError || !created.user) {
+    const createdUser = await createPhoneAdminAuthUser(client, phone, password);
+    if (!createdUser) {
       await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
       return json(req, { error: "account_creation_failed" }, 409);
     }
 
-    const { error: grantError } = await client.from("qamar_admins").insert({ user_id: created.user.id });
+    const { error: grantError } = await client.from("qamar_admins").insert({ user_id: createdUser.id });
     if (grantError) {
-      await client.auth.admin.deleteUser(created.user.id);
+      await client.auth.admin.deleteUser(createdUser.id);
       await client.rpc("release_qamar_admin_bootstrap", { p_claim_token: bootstrapToken });
       return json(req, { error: "admin_role_grant_failed" }, 500);
     }

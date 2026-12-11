@@ -48,6 +48,35 @@ export function publicClient(): SupabaseClient {
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 
+export async function createPhoneAdminAuthUser(
+  client: SupabaseClient,
+  phone: string,
+  password: string,
+): Promise<{ id: string } | null> {
+  // Insert without a phone so the auth.users INSERT guard continues to block
+  // ordinary phone signups. Only this trusted, server-side admin flow adds the
+  // confirmed phone afterward through Supabase Auth's Admin API.
+  const email = `qamar-admin-${crypto.randomUUID()}@example.com`;
+  const { data: created, error: createError } = await client.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    app_metadata: { qamar_admin_provisioning: "true" },
+  });
+  if (createError || !created.user) return null;
+
+  const { data: updated, error: updateError } = await client.auth.admin.updateUserById(created.user.id, {
+    phone,
+    phone_confirm: true,
+  });
+  if (updateError || !updated.user) {
+    await client.auth.admin.deleteUser(created.user.id);
+    return null;
+  }
+
+  return { id: updated.user.id };
+}
+
 export async function requireAdmin(req: Request): Promise<{ userId: string; client: SupabaseClient } | null> {
   const authorization = req.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return null;

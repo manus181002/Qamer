@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { consumeLimit, json, parseBody, preflight, requestIp, requireAdmin, safeEqual, validPassword, validPhone } from "../_shared/admin-utils.ts";
+import { consumeLimit, createPhoneAdminAuthUser, json, parseBody, preflight, requestIp, requireAdmin, safeEqual, validPassword, validPhone } from "../_shared/admin-utils.ts";
 
 Deno.serve(async (req: Request) => {
   const blocked = preflight(req);
@@ -24,25 +24,12 @@ Deno.serve(async (req: Request) => {
     if (!ipAllowed || !actorAllowed) return json(req, { error: "rate_limited" }, 429);
     if (!safeEqual(setupCode, expectedCode)) return json(req, { error: "invalid_setup_code" }, 403);
 
-    const provisioningToken = crypto.randomUUID();
-    const { data: phoneClaimed, error: phoneClaimError } = await actor.client.rpc("claim_qamar_admin_phone_provisioning", {
-      p_phone: phone,
-      p_claim_token: provisioningToken,
-    });
-    if (phoneClaimError || phoneClaimed !== true) return json(req, { error: "admin_account_creation_unavailable" }, 503);
+    const createdUser = await createPhoneAdminAuthUser(actor.client, phone, password);
+    if (!createdUser) return json(req, { error: "account_creation_failed" }, 409);
 
-    const { data: created, error: createError } = await actor.client.auth.admin.createUser({
-      phone,
-      password,
-      phone_confirm: true,
-      app_metadata: { qamar_admin_provisioning: "true" },
-    });
-    await actor.client.rpc("release_qamar_admin_phone_provisioning", { p_phone: phone, p_claim_token: provisioningToken });
-    if (createError || !created.user) return json(req, { error: "account_creation_failed" }, 409);
-
-    const { error: grantError } = await actor.client.from("qamar_admins").insert({ user_id: created.user.id });
+    const { error: grantError } = await actor.client.from("qamar_admins").insert({ user_id: createdUser.id });
     if (grantError) {
-      await actor.client.auth.admin.deleteUser(created.user.id);
+      await actor.client.auth.admin.deleteUser(createdUser.id);
       return json(req, { error: "admin_role_grant_failed" }, 500);
     }
     return json(req, { success: true });
