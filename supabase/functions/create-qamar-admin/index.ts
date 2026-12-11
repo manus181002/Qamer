@@ -35,6 +35,7 @@ Deno.serve(async (req: Request) => {
       phone,
       password,
       phone_confirm: true,
+      app_metadata: { qamar_admin_provisioning: "true" },
     });
     await actor.client.rpc("release_qamar_admin_phone_provisioning", { p_phone: phone, p_claim_token: provisioningToken });
     if (createError || !created.user) return json(req, { error: "account_creation_failed" }, 409);

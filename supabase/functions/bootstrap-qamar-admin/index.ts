@@ -22,8 +22,8 @@ Deno.serve(async (req: Request) => {
     const client = serviceClient();
     const ip = requestIp(req);
     const [ipAllowed, phoneAllowed] = await Promise.all([
-      consumeLimit(client, "ip", `qamar-admin-bootstrap:${ip}`, 5),
-      consumeLimit(client, "phone", `qamar-admin-bootstrap:${phone}`, 3),
+      consumeLimit(client, "ip", `qamar-admin-bootstrap-recovery-20261212:${ip}`, 5),
+      consumeLimit(client, "phone", `qamar-admin-bootstrap-recovery-20261212:${phone}`, 3),
     ]);
     if (!ipAllowed || !phoneAllowed) return json(req, { error: "rate_limited" }, 429);
 
@@ -50,6 +50,7 @@ Deno.serve(async (req: Request) => {
       phone,
       password,
       phone_confirm: true,
+      app_metadata: { qamar_admin_provisioning: "true" },
     });
     await client.rpc("release_qamar_admin_phone_provisioning", { p_phone: phone, p_claim_token: provisioningToken });
     if (createError || !created.user) {
