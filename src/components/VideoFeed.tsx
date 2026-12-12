@@ -22,7 +22,7 @@ type FeedRow = {
 
 type FeedVideo = FeedRow & { videoUrl: string | null; creatorAvatarUrl: string | null; mediaError?: string };
 type CommentRow = { id: string; body: string; created_at: string };
-type AppTab = 'home' | 'following' | 'upload' | 'account';
+type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
 type Props = { profileId: string; followingOnly?: boolean; onEditPreferences?: () => void; onNavigate: (tab: AppTab) => void };
 const PAGE_SIZE = 20;
 

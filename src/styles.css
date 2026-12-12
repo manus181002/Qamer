@@ -911,3 +911,78 @@ button { cursor: pointer; }
 }
 .qf-creator-load-more { display: block; min-height: 40px; margin: 14px auto; padding: 8px 16px; color: #172448; background: #f1d68f; border: 0; border-radius: 10px; font: inherit; font-size: 10px; font-weight: 800; }
 .qf-creator-load-more:disabled { cursor: wait; opacity: .65; }
+
+
+/* Personal profile: white, single-surface layout inspired by the supplied account screenshot. */
+.qamar-profile-mode { color: #111; background: #fff; }
+.qamar-profile-mode .app-page-profile { min-height: 0; overflow-y: auto; background: #fff; }
+.qamar-profile-mode .app-bottom-nav { color: #222; background: #fff; border-top-color: #e6e6e6; }
+.qamar-profile-mode .app-nav-button { color: #777; }
+.qamar-profile-mode .app-nav-button.active { color: #111; }
+.qamar-profile-mode .app-nav-button.active::before { background: #111; }
+.qf-self-profile { width: min(100%, 650px); min-height: 100%; margin: 0 auto; overflow-x: hidden; color: #111; background: #fff; }
+.qf-self-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: max(8px, env(safe-area-inset-top)) 20px 7px; color: #111; background: #fff; }
+.qf-self-top-actions { display: flex; align-items: center; gap: 18px; }
+.qf-self-top-actions button, .qf-self-back { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: #111; background: #fff; border: 0; border-radius: 50%; }
+.qf-self-main { width: 100%; padding-bottom: 16px; background: #fff; }
+.qf-self-identity { display: flex; flex-direction: column; align-items: center; padding: 5px 14px 0; text-align: center; }
+.qf-self-avatar-wrap { width: 112px; height: 112px; margin-bottom: 11px; }
+.qf-self-avatar-edit { position: absolute; right: -1px; bottom: 0; display: grid; place-items: center; width: 31px; height: 31px; padding: 0; color: #fff; background: #111; border: 3px solid #fff; border-radius: 50%; }
+.qf-self-identity h1 { max-width: min(78vw, 430px); margin: 0; overflow: hidden; color: #111; font-size: clamp(22px, 5.8vw, 29px); font-weight: 850; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.qf-self-handle { margin: 3px 0 0; color: #888; font-size: 15px; direction: ltr; }
+.qf-self-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(100% - 36px, 520px); margin: 24px auto 0; direction: ltr; text-align: center; }
+.qf-self-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 2px 5px; direction: rtl; }
+.qf-self-stats > div + div { border-left: 1px solid #e5e5e5; }
+.qf-self-stats strong { color: #111; font-size: 25px; font-weight: 850; line-height: 1.15; }
+.qf-self-stats span { color: #888; font-size: 13px; }
+.qf-self-controls { display: flex; justify-content: center; gap: 9px; width: min(100% - 36px, 470px); margin: 15px auto 0; }
+.qf-self-edit-button, .qf-self-count-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 8px 18px; color: #111; background: #f2f2f2; border: 0; border-radius: 24px; font: inherit; font-size: 14px; font-weight: 750; }
+.qf-self-edit-button { flex: 1; }
+.qf-self-count-button { flex: 0 0 auto; }
+.qf-self-bio { margin: 14px 12px 12px; color: #111; font-size: 14px; line-height: 1.65; text-align: center; }
+.qf-self-bio span { color: #777; font-size: 11px; }
+.qf-self-notice { margin: 8px 13px; padding: 9px 11px; color: #333; background: #f4f4f4; border-radius: 11px; font-size: 11px; line-height: 1.7; text-align: center; }
+.qf-self-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 50px; border-bottom: 1px solid #e7e7e7; border-top: 1px solid #f0f0f0; }
+.qf-self-tabs button { position: relative; display: grid; place-items: center; color: #858585; background: #fff; border: 0; }
+.qf-self-tabs button.active { color: #111; }
+.qf-self-tabs button.active::after { position: absolute; right: 20%; bottom: 0; left: 20%; height: 3px; background: #111; border-radius: 3px 3px 0 0; content: ''; }
+.qf-self-tabs button:disabled { cursor: default; }
+.qf-self-playlists { padding: 10px 13px 8px; background: #fff; }
+.qf-self-playlists-heading { display: flex; align-items: center; justify-content: space-between; min-height: 30px; margin-bottom: 7px; }
+.qf-self-playlists-heading > div { display: flex; align-items: center; gap: 7px; color: #222; font-size: 13px; }
+.qf-self-playlists-heading > button { display: grid; place-items: center; width: 32px; height: 32px; color: #111; background: #f2f2f2; border: 0; border-radius: 50%; }
+.qf-self-playlist-row { display: flex; gap: 8px; overflow-x: auto; padding: 1px 0 4px; scrollbar-width: thin; }
+.qf-self-playlist-row button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; min-height: 42px; max-width: 230px; padding: 8px 13px; color: #222; background: #f2f2f2; border: 0; border-radius: 24px; font: inherit; font-size: 12px; font-weight: 700; }
+.qf-self-playlist-row button.active { color: #111; background: #e9e9e9; box-shadow: inset 0 0 0 1px #d8d8d8; }
+.qf-self-playlist-row button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qf-self-playlist-row button small { color: #777; font-size: 10px; }
+.qf-self-create-form { display: flex; gap: 7px; margin: 6px 0 10px; }
+.qf-self-create-form input { flex: 1; min-width: 0; min-height: 39px; padding: 7px 12px; color: #222; background: #fff; border: 1px solid #dedede; border-radius: 20px; font: inherit; font-size: 12px; }
+.qf-self-create-form button { min-width: 58px; padding: 6px 12px; color: #fff; background: #111; border: 0; border-radius: 20px; font: inherit; font-size: 11px; font-weight: 800; }
+.qf-self-create-form button:disabled { opacity: .6; }
+.qf-self-create-form .qf-self-cancel-create { display: grid; place-items: center; min-width: 38px; padding: 0; color: #333; background: #f2f2f2; }
+.qf-self-list-tools { display: flex; align-items: center; justify-content: space-between; gap: 9px; margin: 5px 0 8px; color: #666; font-size: 10px; }
+.qf-self-list-tools button { flex: 0 0 auto; min-height: 33px; padding: 6px 11px; color: #111; background: #f2f2f2; border: 0; border-radius: 18px; font: inherit; font-size: 10px; font-weight: 750; }
+.qf-self-grid { background: #fff; }
+.qf-profile-tile-wrap { position: relative; min-width: 0; aspect-ratio: .72; }
+.qf-self-grid .qf-profile-tile { width: 100%; height: 100%; aspect-ratio: auto; }
+.qf-self-video-select { position: absolute; top: 7px; right: 7px; z-index: 2; display: grid; place-items: center; width: 31px; height: 31px; padding: 0; color: #111; background: #fff; border: 1px solid #ddd; border-radius: 50%; box-shadow: 0 2px 8px #0002; }
+.qf-self-video-select.selected { color: #fff; background: #111; border-color: #111; }
+.qf-self-video-select:disabled { cursor: wait; opacity: .65; }
+.qf-self-private-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 14px 2px; color: #777; font-size: 9px; line-height: 1.7; text-align: center; }
+.qf-self-private-note svg { flex: 0 0 auto; }
+.qf-visited-profile { display: flex; flex-direction: column; width: min(100%, 650px); min-height: 100%; padding: 0; overflow-y: auto; color: #111; background: #fff; }
+.qf-visited-topbar { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; min-height: 53px; padding: 4px 11px; color: #111; background: #fff; border-bottom: 1px solid #eee; text-align: center; font-size: 13px; font-weight: 750; }
+.qf-visited-topbar button { display: grid; place-items: center; width: 38px; height: 38px; color: #111; background: #fff; border: 0; }
+.qf-visited-grid { align-content: start; width: 100%; }
+.qf-visited-profile .qf-profile-loading, .qf-visited-profile .qf-profile-error, .qf-visited-profile .qf-profile-empty { color: #555; background: #fff; }
+.qf-visited-self { overflow: visible; }
+.qf-visited-self .qf-self-profile { min-height: 100%; }
+@media (max-width: 380px) {
+  .qf-self-avatar-wrap { width: 102px; height: 102px; }
+  .qf-self-stats strong { font-size: 22px; }
+  .qf-self-stats span { font-size: 11px; }
+  .qf-self-controls { width: calc(100% - 26px); gap: 7px; }
+  .qf-self-edit-button, .qf-self-count-button { min-height: 42px; padding: 7px 12px; font-size: 12px; }
+  .qf-self-playlist-row button { min-height: 39px; font-size: 11px; }
+}

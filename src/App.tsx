@@ -8,9 +8,10 @@ import { VideoUpload } from './components/VideoUpload';
 import { VideoFeed } from './components/VideoFeed';
 import { PhoneActivationPage } from './components/PhoneActivationPage';
 import { AccountSettings } from './components/AccountSettings';
+import { PersonalProfile } from './components/PersonalProfile';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
-type AppTab = 'home' | 'following' | 'upload' | 'account';
+type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -80,6 +81,14 @@ export default function App() {
     setOnboarding(!data);
   }
 
+  function openVideoFromProfile(videoId: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('creator');
+    url.pathname = `/watch/${encodeURIComponent(videoId)}`;
+    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    setTab('home');
+  }
+
   async function saveAccountName(name: string) {
     const cleanName = name.trim();
     if (!supabase || !session?.user.id || !cleanName || cleanName.length > 80) {
@@ -99,8 +108,8 @@ export default function App() {
   }
 
   return (
-    <main className="qamar-app-shell" dir="rtl">
-      <header className="app-topbar">
+    <main className={`qamar-app-shell${tab === 'profile' ? ' qamar-profile-mode' : ''}`} dir="rtl">
+      {tab !== 'profile' && <header className="app-topbar">
         <button className="brand app-brand-button" type="button" onClick={() => setTab('home')} aria-label="قمر - الرئيسية">
           <span className="brand-mark"><MoonStar size={23} strokeWidth={1.8} /></span>
           <span><strong>قمر</strong><small>Qamar</small></span>
@@ -109,11 +118,12 @@ export default function App() {
           <span className="secure-label"><ShieldCheck size={15} /> {audienceProfile.profile_type === 'child' ? 'بإشراف ولي الأمر' : 'ملف بالغ'}</span>
           <button className="icon-button app-settings-shortcut" type="button" onClick={() => setTab('account')} aria-label="الحساب والإعدادات" title="الحساب والإعدادات"><Settings2 size={18} /></button>
         </div>
-      </header>
+      </header>}
       {loadError && <p className="form-error app-load-error" role="alert">{loadError}</p>}
-      <div className={`app-page${tab === 'home' || tab === 'following' ? ' app-page-feed' : ''}`}>
+      <div className={`app-page${tab === 'home' || tab === 'following' ? ' app-page-feed' : ''}${tab === 'profile' ? ' app-page-profile' : ''}`}>
         {(tab === 'home' || tab === 'following') && <VideoFeed profileId={audienceProfile.id} followingOnly={tab === 'following'} onEditPreferences={() => setTab('account')} onNavigate={(nextTab) => setTab(nextTab)} />}
         {tab === 'upload' && <section className="app-subpage"><div className="subpage-heading"><span className="eyebrow"><Upload size={15} /> مشاركة آمنة</span><h1>ارفع فيديو للمراجعة</h1><p>كل فيديو يظل خاصاً ولا يظهر في الموجز قبل موافقة الأدمن.</p></div><VideoUpload userId={session.user.id} /></section>}
+        {tab === 'profile' && <PersonalProfile userId={session.user.id} profileId={audienceProfile.id} onNavigate={(nextTab) => setTab(nextTab)} onOpenVideo={openVideoFromProfile} />}
         {tab === 'account' && <AccountSettings
           userId={session.user.id}
           accountName={accountName}
@@ -129,6 +139,7 @@ export default function App() {
         <NavButton active={tab === 'home'} label="الرئيسية" icon={<Home size={20} />} onClick={() => setTab('home')} />
         <NavButton active={tab === 'following'} label="المتابَعون" icon={<UsersRound size={20} />} onClick={() => setTab('following')} />
         <NavButton active={tab === 'upload'} label="رفع فيديو" icon={<Upload size={19} />} onClick={() => setTab('upload')} />
+        <NavButton active={tab === 'profile'} label="ملفي" icon={<CircleUserRound size={20} />} onClick={() => setTab('profile')} />
         <NavButton active={tab === 'account'} label="حسابي" icon={<CircleUserRound size={20} />} onClick={() => setTab('account')} />
       </nav>
     </main>
