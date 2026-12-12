@@ -61,7 +61,6 @@ export async function createPhoneAdminAuthUser(
     email,
     password,
     email_confirm: true,
-    app_metadata: { qamar_admin_provisioning: "true" },
   });
   if (createError || !created.user) return null;
 

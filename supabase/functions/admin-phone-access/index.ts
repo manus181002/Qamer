@@ -1,7 +1,7 @@
 import { isUuid, json, newActivationToken, parseJson, preflight, requireAdmin, serviceClient, sha256Hex } from "./phone-auth.ts";
 
 const APP_URL = "https://qamer.vercel.app";
-const TOKEN_TTL_HOURS = 24;
+const TOKEN_TTL_HOURS = 72;
 
 Deno.serve(async (req: Request) => {
   const early = preflight(req);
@@ -78,24 +78,18 @@ Deno.serve(async (req: Request) => {
     const tokenHash = await sha256Hex(token);
     const expiresAt = new Date(Date.now() + TOKEN_TTL_HOURS * 60 * 60 * 1000).toISOString();
 
-    const { error: revokeError } = await client
-      .from("phone_activation_tokens")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("request_id", request.id)
-      .is("consumed_at", null)
-      .is("revoked_at", null);
-    if (revokeError) throw new Error("token_revoke_failed");
-
-    const { error: tokenError } = await client.from("phone_activation_tokens").insert({
-      request_id: request.id,
-      token_hash: tokenHash,
-      expires_at: expiresAt,
-      created_by: admin.userId,
+    const { data: issued, error: tokenError } = await client.rpc("issue_phone_activation_token", {
+      p_request_id: request.id,
+      p_token_hash: tokenHash,
+      p_expires_at: expiresAt,
+      p_created_by: admin.userId,
     });
-    if (tokenError) throw new Error("token_insert_failed");
+    if (tokenError || issued !== true) throw new Error("token_issue_failed");
 
-    const activationUrl = `${APP_URL}/activate?token=${encodeURIComponent(token)}`;
-    const message = `مرحباً ${request.display_name}، تمت الموافقة على طلبك في تطبيق قمر. لإكمال إنشاء حسابك واختيار كلمة المرور، افتح هذا الرابط لمرة واحدة خلال 24 ساعة: ${activationUrl}\n\nإذا لم تطلب الحساب، فتجاهل هذه الرسالة.`;
+    // Keep the one-time secret in the URL fragment: browsers do not send it
+    // to Vercel/Supabase in HTTP requests or referrer headers.
+    const activationUrl = `${APP_URL}/activate#token=${encodeURIComponent(token)}`;
+    const message = `مرحباً ${request.display_name}، تمت الموافقة على طلبك في تطبيق قمر. لإكمال إنشاء حسابك واختيار كلمة المرور، افتح هذا الرابط لمرة واحدة خلال 72 ساعة: ${activationUrl}\n\nإذا لم تطلب الحساب، فتجاهل هذه الرسالة.`;
     const whatsappNumber = request.phone_e164.replace(/\D/g, "");
     const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 

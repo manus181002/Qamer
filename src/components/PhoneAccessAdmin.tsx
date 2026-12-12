@@ -99,7 +99,7 @@ export function PhoneAccessAdmin() {
     <section className="admin-review phone-access-admin" aria-labelledby="phone-access-heading">
       <div className="workspace-heading">
         <div className="workspace-icon admin-workspace-icon"><MessageCircle size={20} /></div>
-        <div><span className="eyebrow">إدارة الحسابات</span><h2 id="phone-access-heading">طلبات الدخول برقم الهاتف</h2><p>الموافقة تجهز رابطاً أحادي الاستخدام لمدة 24 ساعة؛ لا تُرسل الرسالة تلقائياً.</p></div>
+        <div><span className="eyebrow">إدارة الحسابات</span><h2 id="phone-access-heading">طلبات الدخول برقم الهاتف</h2><p>الموافقة تجهز رابطاً أحادي الاستخدام لمدة 72 ساعة؛ لا تُرسل الرسالة تلقائياً.</p></div>
         <button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث طلبات الهاتف"><RefreshCw size={16} /></button>
       </div>
       {error && <p className="form-error" role="alert"><CircleAlert size={16} />{error}</p>}
