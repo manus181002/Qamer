@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Bell, Bookmark, Check, ChevronLeft, CircleUserRound, Clock3, Crown, Film, LockKeyhole, LogOut,
-  ShieldCheck, SlidersHorizontal, Upload, UserPlus, UserRound, UsersRound,
+  GraduationCap, ShieldCheck, SlidersHorizontal, Upload, UserPlus, UserRound, UsersRound,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { AudienceSettings } from './AudienceSettings';
 import { MyVideoLibrary } from './MyVideoLibrary';
 import { CreatorPublicSettings } from './CreatorPublicSettings';
+import { TeacherSettings } from './TeacherSettings';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
 type WatchStatus = { daily_limit_minutes: number | null; bonus_minutes: number; seconds_watched: number; remaining_seconds: number | null };
-type AccountSection = 'menu' | 'details' | 'creator' | 'audience' | 'profiles' | 'videos' | 'notifications' | 'privacy' | 'vip';
+type AccountSection = 'menu' | 'details' | 'creator' | 'teacher' | 'audience' | 'profiles' | 'videos' | 'notifications' | 'privacy' | 'vip';
 type NoticePreferences = { videoUpdates: boolean; productUpdates: boolean };
 
 type Props = {
@@ -36,6 +37,7 @@ export function AccountSettings({
   onSelectProfile, onRequestParentAccess, onAddChild, onUpload, onSaveName, onProfileSaved, onSignOut,
 }: Props) {
   const [section, setSection] = useState<AccountSection>('menu');
+  const [managedProfileId, setManagedProfileId] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [name, setName] = useState(accountName);
   const [busy, setBusy] = useState(false);
@@ -73,7 +75,7 @@ export function AccountSettings({
     return () => { active = false; };
   }, [profile.id, profile.profile_type]);
   useEffect(() => {
-    if (profile.profile_type === 'child' && ['details', 'creator', 'audience', 'profiles', 'notifications', 'vip'].includes(section)) {
+    if (profile.profile_type === 'child' && ['details', 'creator', 'teacher', 'audience', 'profiles', 'notifications', 'vip'].includes(section)) {
       setSection('menu');
     }
   }, [profile.profile_type, section]);
@@ -99,10 +101,12 @@ export function AccountSettings({
   }
 
   const sectionTitles: Record<AccountSection, string> = {
-    menu: 'حسابي', details: 'بيانات الحساب', creator: 'ملفي العام', audience: 'ملف المشاهدة',
+    menu: 'حسابي', details: 'بيانات الحساب', creator: 'ملفي العام', teacher: 'مساحة المدرس', audience: 'ملف المشاهدة',
     profiles: 'ملفات المشاهدة', videos: 'فيديوهاتي', notifications: 'التنبيهات',
     privacy: 'الخصوصية والأمان', vip: 'عضوية VIP',
   };
+  const managedProfile = managedProfileId ? profiles.find((item) => item.id === managedProfileId) ?? null : null;
+  const audienceProfile = managedProfile ?? profile;
 
   return (
     <section className="app-subpage account-page" aria-labelledby="account-page-title">
@@ -170,7 +174,8 @@ export function AccountSettings({
                 />
                 <AccountMenuItem icon={<UserRound size={19} />} title="بيانات الحساب" detail="اسم الحساب ومعلومات الدخول" onClick={() => setSection('details')} />
                 <AccountMenuItem icon={<CircleUserRound size={19} />} title="الاسم والصورة العامة" detail="ما يظهر بجانب الفيديوهات المعتمدة" onClick={() => setSection('creator')} />
-                <AccountMenuItem icon={<SlidersHorizontal size={19} />} title="ملف المشاهدة والفئات" detail={`${profile.display_name} · ${ageBandLabel(profile.age_band)}`} onClick={() => setSection('audience')} />
+                <AccountMenuItem icon={<GraduationCap size={19} />} title="مساحة المدرس" detail="قدّم طلب مدرس واستقبل جلسات تعليم مباشرة" onClick={() => setSection('teacher')} />
+                <AccountMenuItem icon={<SlidersHorizontal size={19} />} title="ملف المشاهدة والفئات" detail={`${profile.display_name} · ${ageBandLabel(profile.age_band)}`} onClick={() => { setManagedProfileId(null); setSection('audience'); }} />
                 <AccountMenuItem icon={<Film size={19} />} title="فيديوهاتي" detail="الفيديوهات المنشورة وطلبات المراجعة" onClick={() => setSection('videos')} />
               </div>
               <div className="account-menu-group" aria-label="الإشعارات والخصوصية">
@@ -186,7 +191,7 @@ export function AccountSettings({
             <section className="account-card child-parent-lock">
               <div className="account-card-heading">
                 <span className="account-card-icon"><LockKeyhole size={20} /></span>
-                <div><h2>إعدادات ولي الأمر</h2><p>تغيير العمر أو الوقت أو الملفات محتاج كلمة مرور ولي الأمر.</p></div>
+                <div><h2>إعدادات ولي الأمر</h2><p>تغيير العمر أو الوقت أو الملفات محتاج رمز ولي الأمر PIN.</p></div>
               </div>
               <button className="secondary-auth-button account-save-button" type="button" onClick={onRequestParentAccess}>
                 <LockKeyhole size={16} /> دخول ولي الأمر
@@ -198,7 +203,11 @@ export function AccountSettings({
       ) : (
         <>
           <div className="account-section-topbar">
-            <button className="account-back-button" type="button" onClick={() => { setSection('menu'); setError(''); setNotice(''); }} aria-label="العودة لقائمة الحساب"><ChevronLeft size={19} /> حسابي</button>
+            <button className="account-back-button" type="button" onClick={() => {
+              if (section === 'audience' && managedProfileId) { setSection('profiles'); setManagedProfileId(null); }
+              else setSection('menu');
+              setError(''); setNotice('');
+            }} aria-label="العودة لقائمة الحساب"><ChevronLeft size={19} /> {section === 'audience' && managedProfileId ? 'ملفات المشاهدة' : 'حسابي'}</button>
             <span className="account-section-caption">{sectionTitles[section]}</span>
           </div>
           <div className="subpage-heading account-section-heading">
@@ -229,7 +238,7 @@ export function AccountSettings({
                       <button
                         className="qprofile-row-action primary"
                         type="button"
-                        onClick={() => { onSelectProfile(item.id); setSection('audience'); }}
+                        onClick={() => { setManagedProfileId(item.id); setSection('audience'); }}
                       >
                         تعديل
                       </button>
@@ -282,18 +291,22 @@ export function AccountSettings({
 
           {section === 'creator' && <CreatorPublicSettings userId={userId} />}
 
+          {section === 'teacher' && profile.profile_type !== 'child' && (
+            <TeacherSettings userId={userId} defaultName={accountName || profile.display_name} />
+          )}
+
           {section === 'audience' && (
             <>
               <section className="account-card account-current-profile">
-                <div className="account-card-heading"><span className="account-card-icon"><ShieldCheck size={20} /></span><div><h2>الملف الحالي</h2><p>مطابقة الفيديوهات المعتمدة تتم وفق هذه الاختيارات.</p></div></div>
+                <div className="account-card-heading"><span className="account-card-icon"><ShieldCheck size={20} /></span><div><h2>{managedProfile ? 'ملف الطفل تحت إشرافك' : 'الملف الحالي'}</h2><p>مطابقة الفيديوهات المعتمدة تتم وفق هذه الاختيارات.</p></div></div>
                 <dl className="profile-summary">
-                  <div><dt>الاسم داخل التطبيق</dt><dd>{profile.display_name}</dd></div>
-                  <div><dt>نوع الملف</dt><dd>{profile.profile_type === 'child' ? 'طفل تحت إشراف ولي الأمر' : 'بالغ'}</dd></div>
-                  <div><dt>الفئة العمرية</dt><dd>{ageBandLabel(profile.age_band)}</dd></div>
+                  <div><dt>الاسم داخل التطبيق</dt><dd>{audienceProfile.display_name}</dd></div>
+                  <div><dt>نوع الملف</dt><dd>{audienceProfile.profile_type === 'child' ? 'طفل تحت إشراف ولي الأمر' : 'بالغ'}</dd></div>
+                  <div><dt>الفئة العمرية</dt><dd>{ageBandLabel(audienceProfile.age_band)}</dd></div>
                 </dl>
                 <p className="account-private-note"><ShieldCheck size={16} /> لا نطلب تاريخ ميلاد كامل أو تشخيصات صحية.</p>
               </section>
-              <AudienceSettings profile={profile} onSaved={onProfileSaved} />
+              <AudienceSettings key={audienceProfile.id} profile={audienceProfile} onSaved={onProfileSaved} />
             </>
           )}
 

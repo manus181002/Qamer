@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, CircleAlert, Film, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { Check, CircleAlert, Film, Info, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { adminSupabase } from '../lib/adminSupabase';
 
 const supabase = adminSupabase;
@@ -159,6 +159,10 @@ export function AdminReview() {
             <h3>تصنيف الأدمن قبل الاعتماد</h3>
             <fieldset><legend>الفئات <span className="required-tag">مطلوب</span></legend><div className="chip-row">{categories.map((category) => <button key={category.id} className={`select-chip ${selectedCategories.includes(category.id) ? 'selected' : ''}`} type="button" onClick={() => toggle(category.id, selectedCategories, setSelectedCategories)}>{category.label_ar}</button>)}</div></fieldset>
             <fieldset><legend>الفئات العمرية المناسبة <span className="required-tag">مطلوب</span></legend><div className="chip-row">{ageOptions.map(([value, label]) => <button key={value} className={`select-chip ${ageBands.includes(value) ? 'selected' : ''}`} type="button" onClick={() => toggle(value, ageBands, setAgeBands)}>{label}</button>)}</div></fieldset>
+            <p className="review-age-hint"><Info size={15} /> الفئات المختارة هنا هي الوحيدة اللي هتشوف الفيديو بعد الاعتماد. طفل مسجّل في «9–12 سنة» مش هيظهرله الفيديو إلا لو اخترت «9–12 سنة»، والفيديوهات المخصصة 18+ لا تظهر لملفات الأطفال.</p>
+            {ageBands.length > 0 && (
+              <p className="review-age-summary"><strong>هيشاهد الفيديو:</strong> {ageBands.map((value) => ageOptions.find(([option]) => option === value)?.[1]).filter(Boolean).join('، ')}</p>
+            )}
             <fieldset><legend>اللغات <span className="required-tag">مطلوب</span></legend><div className="chip-row">{languageOptions.map(([value, label]) => <button key={value} className={`select-chip ${languages.includes(value) ? 'selected' : ''}`} type="button" onClick={() => toggle(value, languages, setLanguages)}>{label}</button>)}</div></fieldset>
             <label className="field-label" htmlFor="review-audio">سياسة الموسيقى والصوت <span className="required-tag">مطلوب</span></label>
             <select id="review-audio" className="onboarding-input" value={audioPolicy} onChange={(event) => setAudioPolicy(event.target.value)}><option value="">اختر التصنيف</option>{audioOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>

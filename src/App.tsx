@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
-  ArrowRight, Check, ChevronDown, CircleUserRound, Home, LockKeyhole, MoonStar, PlusSquare,
+  ArrowRight, Check, ChevronDown, CircleUserRound, GraduationCap, Home, LockKeyhole, MoonStar, PlusSquare,
   Settings2, ShieldCheck, Upload, UsersRound,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
@@ -12,9 +12,10 @@ import { VideoFeed } from './components/VideoFeed';
 import { PhoneActivationPage } from './components/PhoneActivationPage';
 import { AccountSettings } from './components/AccountSettings';
 import { PersonalProfile } from './components/PersonalProfile';
+import { EducationSection } from './components/EducationSection';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
-type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
+type AppTab = 'home' | 'following' | 'education' | 'upload' | 'profile' | 'account';
 type Mode = 'adult' | 'child';
 
 const ACTIVE_PROFILE_KEY = 'qamar-active-profile';
@@ -32,6 +33,9 @@ export default function App() {
   const [profilesRequest, setProfilesRequest] = useState(0);
   const [parentGateOpen, setParentGateOpen] = useState(false);
   const [parentGateTarget, setParentGateTarget] = useState<string | null>(null);
+  const [parentGateMode, setParentGateMode] = useState<'pin' | 'password' | 'set-pin'>('pin');
+  const [parentPin, setParentPin] = useState('');
+  const [parentPinConfirm, setParentPinConfirm] = useState('');
   const [parentPassword, setParentPassword] = useState('');
   const [parentGateError, setParentGateError] = useState('');
   const [parentGateBusy, setParentGateBusy] = useState(false);
@@ -129,26 +133,69 @@ export default function App() {
     setActiveProfileId(next.id);
     setProfileMenuOpen(false);
     if (next.profile_type === 'child' && (tab === 'profile' || tab === 'upload')) setTab('home');
+    if (next.profile_type === 'adult' && tab === 'education') setTab('home');
   }, [tab]);
+
+  function openParentGate(targetId: string | null) {
+    setParentGateTarget(targetId);
+    setParentGateMode('pin');
+    setParentPin('');
+    setParentPinConfirm('');
+    setParentPassword('');
+    setParentGateError('');
+    setParentGateOpen(true);
+  }
 
   const selectProfile = useCallback((id: string) => {
     const next = profiles.find((profile) => profile.id === id);
     if (!next) return;
     if (mode === 'child' && next.profile_type === 'adult') {
-      setParentGateTarget(id);
-      setParentPassword('');
-      setParentGateError('');
-      setParentGateOpen(true);
+      openParentGate(id);
       return;
     }
     applyProfileSelection(next);
   }, [profiles, mode, applyProfileSelection]);
 
   function requestParentAccess() {
-    setParentGateTarget(profiles.find((profile) => profile.profile_type === 'adult')?.id ?? null);
+    openParentGate(profiles.find((profile) => profile.profile_type === 'adult')?.id ?? null);
+  }
+
+  function completeParentAccess() {
+    const target = profiles.find((profile) => profile.id === parentGateTarget)
+      ?? profiles.find((profile) => profile.profile_type === 'adult');
+    if (target) {
+      setActiveProfileId(target.id);
+      setProfileMenuOpen(false);
+      setTab('account');
+    }
+    setParentGateOpen(false);
+    setParentGateTarget(null);
+    setParentGateMode('pin');
+    setParentPin('');
+    setParentPinConfirm('');
     setParentPassword('');
     setParentGateError('');
-    setParentGateOpen(true);
+  }
+
+  async function submitParentPin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !activeProfile) return;
+    if (!/^[0-9]{4,6}$/.test(parentPin)) {
+      setParentGateError('اكتب رمز ولي الأمر من 4 إلى 6 أرقام.');
+      return;
+    }
+    setParentGateBusy(true);
+    setParentGateError('');
+    const { data, error } = await supabase.rpc('verify_qamar_parent_pin', {
+      p_profile_id: activeProfile.id,
+      p_pin: parentPin,
+    });
+    setParentGateBusy(false);
+    if (error || !data) {
+      setParentGateError('الرمز مش صح. جرّب تاني، أو اختار «أول مرة / نسيت الرمز».');
+      return;
+    }
+    completeParentAccess();
   }
 
   async function verifyParentPassword(event: React.FormEvent<HTMLFormElement>) {
@@ -166,19 +213,38 @@ export default function App() {
     const { error } = await supabase.auth.signInWithPassword(credentials);
     setParentGateBusy(false);
     if (error) {
-      setParentGateError('كلمة المرور مش صح. جرّب تاني أو اطلب من ولي أمرك.');
+      setParentGateError('كلمة المرور مش صح. جرّب تاني.');
       return;
     }
-    const target = profiles.find((profile) => profile.id === parentGateTarget)
-      ?? profiles.find((profile) => profile.profile_type === 'adult');
-    if (target) {
-      setActiveProfileId(target.id);
-      setProfileMenuOpen(false);
-      setTab('account');
+    setParentGateMode('set-pin');
+    setParentPin('');
+    setParentPinConfirm('');
+    setParentGateError('');
+  }
+
+  async function saveParentPin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !activeProfile) return;
+    if (!/^[0-9]{4,6}$/.test(parentPin)) {
+      setParentGateError('اختار رمز من 4 إلى 6 أرقام.');
+      return;
     }
-    setParentGateOpen(false);
-    setParentGateTarget(null);
-    setParentPassword('');
+    if (parentPin !== parentPinConfirm) {
+      setParentGateError('الرمز وتأكيده مش متطابقين.');
+      return;
+    }
+    setParentGateBusy(true);
+    setParentGateError('');
+    const { error } = await supabase.rpc('set_qamar_parent_pin', {
+      p_profile_id: activeProfile.id,
+      p_pin: parentPin,
+    });
+    setParentGateBusy(false);
+    if (error) {
+      setParentGateError('تعذر حفظ الرمز. حاول مرة أخرى.');
+      return;
+    }
+    completeParentAccess();
   }
 
   function openProfilesManager() {
@@ -329,6 +395,10 @@ export default function App() {
           />
         )}
 
+        {tab === 'education' && mode === 'child' && (
+          <EducationSection profileId={activeProfile.id} profileName={activeProfile.display_name} />
+        )}
+
         {tab === 'account' && (
           <AccountSettings
             userId={session.user.id}
@@ -359,7 +429,10 @@ export default function App() {
           onClick={() => setTab('home')}
         />
         {mode === 'child' ? (
-          <NavButton active={tab === 'following'} label="المتابَعون" icon={<UsersRound size={23} />} onClick={() => setTab('following')} />
+          <>
+            <NavButton active={tab === 'education'} label="تعليم" icon={<GraduationCap size={23} />} onClick={() => setTab('education')} />
+            <NavButton active={tab === 'following'} label="المتابَعون" icon={<UsersRound size={23} />} onClick={() => setTab('following')} />
+          </>
         ) : (
           <NavButton active={tab === 'upload'} label="رفع" icon={<PlusSquare size={23} />} onClick={() => setTab('upload')} />
         )}
@@ -375,27 +448,117 @@ export default function App() {
           role="presentation"
           onMouseDown={(event) => { if (event.target === event.currentTarget && !parentGateBusy) setParentGateOpen(false); }}
         >
-          <form className="qparent-gate" role="dialog" aria-modal="true" aria-labelledby="qparent-gate-title" onSubmit={(event) => void verifyParentPassword(event)} dir="rtl">
+          <form
+            className="qparent-gate"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="qparent-gate-title"
+            onSubmit={(event) => void (parentGateMode === 'pin' ? submitParentPin(event) : parentGateMode === 'password' ? verifyParentPassword(event) : saveParentPin(event))}
+            dir="rtl"
+          >
             <span className="qparent-gate-icon"><LockKeyhole size={26} /></span>
-            <h2 id="qparent-gate-title">دخول ولي الأمر</h2>
-            <p>اكتب كلمة مرور حساب ولي الأمر عشان تخرج من وضع الأطفال أو تعدّل الإعدادات.</p>
-            <label htmlFor="qparent-gate-password">كلمة المرور</label>
-            <input
-              id="qparent-gate-password"
-              type="password"
-              autoFocus
-              autoComplete="current-password"
-              value={parentPassword}
-              onChange={(event) => setParentPassword(event.target.value)}
-              disabled={parentGateBusy}
-            />
+            <h2 id="qparent-gate-title">
+              {parentGateMode === 'pin' ? 'دخول ولي الأمر' : parentGateMode === 'password' ? 'تأكيد حساب ولي الأمر' : 'أنشئ رمز ولي الأمر'}
+            </h2>
+            <p>
+              {parentGateMode === 'pin'
+                ? 'اكتب رمز ولي الأمر اللي أنشأته وقت إضافة ملف الطفل.'
+                : parentGateMode === 'password'
+                  ? 'اكتب كلمة مرور حسابك عشان تقدر تنشئ رمز ولي أمر جديد أو تغيّره.'
+                  : 'اختار رمز من 4 إلى 6 أرقام تستخدمه بعد كده للخروج من وضع الطفل وتعديل إعداداته.'}
+            </p>
+            {parentGateMode === 'pin' && (
+              <>
+                <label htmlFor="qparent-gate-pin">رمز ولي الأمر</label>
+                <input
+                  id="qparent-gate-pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  autoFocus
+                  value={parentPin}
+                  onChange={(event) => setParentPin(event.target.value.replace(/[^0-9]/g, ''))}
+                  disabled={parentGateBusy}
+                  placeholder="••••"
+                  dir="ltr"
+                />
+              </>
+            )}
+            {parentGateMode === 'password' && (
+              <>
+                <label htmlFor="qparent-gate-password">كلمة مرور الحساب</label>
+                <input
+                  id="qparent-gate-password"
+                  type="password"
+                  autoFocus
+                  autoComplete="current-password"
+                  value={parentPassword}
+                  onChange={(event) => setParentPassword(event.target.value)}
+                  disabled={parentGateBusy}
+                />
+              </>
+            )}
+            {parentGateMode === 'set-pin' && (
+              <>
+                <label htmlFor="qparent-gate-new-pin">رمز ولي الأمر الجديد</label>
+                <div className="parent-pin-row">
+                  <input
+                    id="qparent-gate-new-pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="new-password"
+                    maxLength={6}
+                    autoFocus
+                    value={parentPin}
+                    onChange={(event) => setParentPin(event.target.value.replace(/[^0-9]/g, ''))}
+                    disabled={parentGateBusy}
+                    placeholder="4–6 أرقام"
+                    dir="ltr"
+                  />
+                  <input
+                    id="qparent-gate-confirm-pin"
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="new-password"
+                    maxLength={6}
+                    value={parentPinConfirm}
+                    onChange={(event) => setParentPinConfirm(event.target.value.replace(/[^0-9]/g, ''))}
+                    disabled={parentGateBusy}
+                    placeholder="تأكيد الرمز"
+                    dir="ltr"
+                    aria-label="تأكيد رمز ولي الأمر"
+                  />
+                </div>
+              </>
+            )}
             {parentGateError && <p className="form-error" role="alert">{parentGateError}</p>}
             <div className="qparent-gate-actions">
               <button type="submit" className="primary-button" disabled={parentGateBusy}>
-                {parentGateBusy ? 'بنتحقق…' : 'دخول'}
+                {parentGateBusy ? 'بنتحقق…' : parentGateMode === 'pin' ? 'دخول' : parentGateMode === 'password' ? 'تأكيد' : 'حفظ الرمز'}
               </button>
               <button type="button" className="secondary-auth-button" disabled={parentGateBusy} onClick={() => setParentGateOpen(false)}>إلغاء</button>
             </div>
+            {parentGateMode === 'pin' ? (
+              <button
+                type="button"
+                className="qparent-gate-link"
+                onClick={() => { setParentGateMode('password'); setParentGateError(''); setParentPassword(''); }}
+              >
+                أول مرة أو نسيت الرمز؟
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="qparent-gate-link"
+                onClick={() => { setParentGateMode('pin'); setParentGateError(''); setParentPin(''); setParentPinConfirm(''); }}
+              >
+                رجوع لإدخال الرمز
+              </button>
+            )}
+            <button type="button" className="qparent-gate-link is-muted" onClick={() => { if (supabase) void supabase.auth.signOut(); }}>
+              مش فاكر كلمة المرور؟ سجّل خروج
+            </button>
           </form>
         </div>
       )}

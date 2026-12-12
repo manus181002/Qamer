@@ -7,6 +7,8 @@ const DEFAULT_CREATOR_NAME = 'منشئ قمر';
 
 export function CreatorPublicSettings({ userId }: Props) {
   const [displayName, setDisplayName] = useState(DEFAULT_CREATOR_NAME);
+  const [username, setUsername] = useState('');
+  const [bio, setBio] = useState('');
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -22,13 +24,15 @@ export function CreatorPublicSettings({ userId }: Props) {
       if (!supabase) { setError('إعداد Supabase غير مكتمل.'); setLoading(false); return; }
       const { data, error: loadError } = await supabase
         .from('qamar_creator_profiles')
-        .select('display_name,avatar_path')
+        .select('display_name,avatar_path,username,bio')
         .eq('user_id', userId)
         .maybeSingle();
       if (!active) return;
       if (loadError) setError('تعذر تحميل الملف العام. تأكد من تطبيق تحديث قاعدة البيانات ثم أعد المحاولة.');
       else {
         setDisplayName(data?.display_name ?? DEFAULT_CREATOR_NAME);
+        setUsername(data?.username ?? '');
+        setBio(data?.bio ?? '');
         setAvatarPath(data?.avatar_path ?? null);
         if (data?.avatar_path) {
           const { data: signed } = await supabase.storage.from('qamar-creator-avatars').createSignedUrl(data.avatar_path, 3600);
@@ -56,6 +60,16 @@ export function CreatorPublicSettings({ userId }: Props) {
       setError('اكتب اسماً عاماً من حرفين إلى 32 حرفاً.');
       return;
     }
+    const cleanUsername = username.trim().replace(/^@/, '').toLowerCase();
+    if (cleanUsername && !/^[a-z0-9._]{3,24}$/.test(cleanUsername)) {
+      setError('اسم المستخدم لازم يكون من 3 إلى 24 حرفاً إنجليزياً صغيراً أو أرقام أو . أو _.');
+      return;
+    }
+    const cleanBio = bio.trim();
+    if (cleanBio.length > 160) {
+      setError('الوصف لازم يكون 160 حرفاً أو أقل.');
+      return;
+    }
     if (!supabase) { setError('إعداد Supabase غير مكتمل.'); return; }
     setBusy(true);
     setError('');
@@ -74,14 +88,25 @@ export function CreatorPublicSettings({ userId }: Props) {
         if (uploadError) throw new Error('تعذر رفع الصورة. حاول مرة أخرى.');
         nextAvatarPath = uploadedPath;
       }
-      const { error: saveError } = await supabase.from('qamar_creator_profiles').upsert({
-        user_id: userId,
-        display_name: cleanName,
-        avatar_path: nextAvatarPath,
-      }, { onConflict: 'user_id' });
-      if (saveError) {
+      const payload = { display_name: cleanName, avatar_path: nextAvatarPath, username: cleanUsername || null, bio: cleanBio || null };
+      const { data: updatedRow, error: updateError } = await supabase
+        .from('qamar_creator_profiles')
+        .update(payload)
+        .eq('user_id', userId)
+        .select('user_id')
+        .maybeSingle();
+      if (updateError) {
         if (uploadedPath) await supabase.storage.from('qamar-creator-avatars').remove([uploadedPath]);
-        throw new Error('تعذر حفظ الملف العام. حاول مرة أخرى.');
+        throw new Error(updateError.code === '23505' ? 'اسم المستخدم محجوز، جرّب اسم تاني.' : `تعذر حفظ الملف العام: ${updateError.message}`);
+      }
+      if (!updatedRow) {
+        const { error: insertError } = await supabase
+          .from('qamar_creator_profiles')
+          .insert({ user_id: userId, ...payload });
+        if (insertError) {
+          if (uploadedPath) await supabase.storage.from('qamar-creator-avatars').remove([uploadedPath]);
+          throw new Error(insertError.code === '23505' ? 'اسم المستخدم محجوز، جرّب اسم تاني.' : `تعذر حفظ الملف العام: ${insertError.message}`);
+        }
       }
       if (avatarPath && avatarPath !== nextAvatarPath) {
         await supabase.storage.from('qamar-creator-avatars').remove([avatarPath]);
@@ -93,6 +118,8 @@ export function CreatorPublicSettings({ userId }: Props) {
       } else setAvatarUrl(null);
       setFile(null);
       setDisplayName(cleanName);
+      setUsername(cleanUsername);
+      setBio(cleanBio);
       setNotice('تم حفظ ملف المنشئ. سيظهر الاسم والصورة بجوار الفيديوهات المعتمدة فقط.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'تعذر حفظ الملف العام.');
@@ -111,6 +138,29 @@ export function CreatorPublicSettings({ userId }: Props) {
           </div>
           <label className="field-label" htmlFor="creator-public-name">اسم المنشئ العام</label>
           <input id="creator-public-name" className="onboarding-input" value={displayName} maxLength={32} onChange={(event) => setDisplayName(event.target.value)} autoComplete="nickname" />
+          <label className="field-label" htmlFor="creator-public-username">اسم المستخدم (@username)</label>
+          <input
+            id="creator-public-username"
+            className="onboarding-input"
+            value={username}
+            maxLength={24}
+            onChange={(event) => setUsername(event.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''))}
+            autoComplete="off"
+            dir="ltr"
+            placeholder="qamar.star"
+          />
+          <p className="field-hint">حروف إنجليزية صغيرة وأرقام و. أو _ — من 3 إلى 24 حرفاً. لو سيبته فاضي هنستخدم اسم ملفك.</p>
+          <label className="field-label" htmlFor="creator-public-bio">وصف مختصر</label>
+          <textarea
+            id="creator-public-bio"
+            className="onboarding-input creator-bio-input"
+            value={bio}
+            maxLength={160}
+            rows={3}
+            onChange={(event) => setBio(event.target.value)}
+            placeholder="عرّف المشاهدين بنفسك في سطرين…"
+          />
+          <p className="field-hint">{bio.length}/160 حرفاً</p>
           <label className="creator-avatar-picker" htmlFor="creator-avatar-file"><ImagePlus size={17} /> اختيار صورة حساب</label>
           <input id="creator-avatar-file" className="qf-sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           {file && <p className="field-hint">الصورة المختارة: {file.name}</p>}

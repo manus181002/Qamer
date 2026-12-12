@@ -112,6 +112,8 @@ export function VideoFeed({
   const watchBlockedRef = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
   const refreshingUrlsRef = useRef<Set<string>>(new Set());
+  const viewTimersRef = useRef<Record<string, number>>({});
+  const viewRecordedRef = useRef<Set<string>>(new Set());
   const tapTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ id: string; time: number } | null>(null);
   const tapStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -120,6 +122,41 @@ export function VideoFeed({
   useEffect(() => { videosRef.current = videos; }, [videos]);
   useEffect(() => { activeVideoIdRef.current = activeVideoId; }, [activeVideoId]);
   useEffect(() => { watchBlockedRef.current = watchBlocked; }, [watchBlocked]);
+
+  useEffect(() => () => {
+    Object.values(viewTimersRef.current).forEach((timer) => window.clearTimeout(timer));
+    viewTimersRef.current = {};
+  }, []);
+
+  const scheduleViewRecord = useCallback((videoId: string) => {
+    const client = supabase;
+    if (!client || viewRecordedRef.current.has(videoId) || viewTimersRef.current[videoId]) return;
+    viewTimersRef.current[videoId] = window.setTimeout(() => {
+      delete viewTimersRef.current[videoId];
+      if (activeVideoIdRef.current !== videoId || watchBlockedRef.current || viewRecordedRef.current.has(videoId)) return;
+      viewRecordedRef.current.add(videoId);
+      void client.rpc('record_qamar_video_view', { p_video_id: videoId, p_profile_id: profileId }).then(({ error }) => {
+        if (error) {
+          viewRecordedRef.current.delete(videoId);
+          console.warn('تعذر تسجيل المشاهدة:', error.message);
+        }
+      });
+    }, 3000);
+  }, [profileId]);
+
+  const cancelViewRecord = useCallback((videoId: string) => {
+    const timer = viewTimersRef.current[videoId];
+    if (timer) {
+      window.clearTimeout(timer);
+      delete viewTimersRef.current[videoId];
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeVideoId || watchBlocked) return;
+    const element = videoRefs.current[activeVideoId];
+    if (element && !element.paused) scheduleViewRecord(activeVideoId);
+  }, [activeVideoId, videos, watchBlocked, scheduleViewRecord]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -913,7 +950,12 @@ export function VideoFeed({
                       controlsList="nodownload noplaybackrate noremoteplayback"
                       disablePictureInPicture
                       aria-label={video.title}
-                      onPlaying={() => { if (video.id === activeVideoId) void ensureSession(); }}
+                      onPlaying={() => {
+                        if (video.id !== activeVideoId) return;
+                        void ensureSession();
+                        scheduleViewRecord(video.id);
+                      }}
+                      onPause={() => cancelViewRecord(video.id)}
                       onTimeUpdate={(event) => {
                         if (video.id !== activeVideoId) return;
                         const duration = event.currentTarget.duration;

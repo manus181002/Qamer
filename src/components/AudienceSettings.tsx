@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, CircleAlert, Clock3, RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import { Check, CircleAlert, Clock3, LockKeyhole, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 type Profile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
@@ -77,6 +77,13 @@ export function AudienceSettings({ profile, onSaved }: Props) {
   const [requests, setRequests] = useState<WatchRequest[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(true);
   const [requestBusy, setRequestBusy] = useState('');
+  const [pinExists, setPinExists] = useState<boolean | null>(null);
+  const [pinValue, setPinValue] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState('');
+  const [pinNotice, setPinNotice] = useState('');
+  const [pinEditing, setPinEditing] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -91,7 +98,8 @@ export function AudienceSettings({ profile, onSaved }: Props) {
     void Promise.all([
       supabase.rpc('get_qamar_watch_status', { p_profile_id: profile.id }),
       supabase.rpc('get_qamar_watch_time_requests', { p_profile_id: profile.id }),
-    ]).then(([statusResult, requestResult]) => {
+      profile.profile_type === 'child' ? supabase.rpc('has_qamar_parent_pin', { p_profile_id: profile.id }) : Promise.resolve({ data: null, error: null }),
+    ]).then(([statusResult, requestResult, pinResult]) => {
       if (!active) return;
       if (statusResult.error) {
         setWatchError('تعذر تحميل إعدادات وقت المشاهدة لهذا الملف.');
@@ -105,6 +113,11 @@ export function AudienceSettings({ profile, onSaved }: Props) {
         } : null);
       }
       if (!requestResult.error) setRequests((requestResult.data ?? []) as WatchRequest[]);
+      if (!pinResult.error) {
+        const hasPin = Boolean(pinResult.data);
+        setPinExists(hasPin);
+        setPinEditing(!hasPin);
+      }
       setWatchLoading(false);
       setRequestsLoading(false);
     }).catch(() => {
@@ -142,6 +155,27 @@ export function AudienceSettings({ profile, onSaved }: Props) {
     }
     setCustomLimit('');
     void setLimit(value);
+  }
+
+  async function saveParentPin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    if (!/^[0-9]{4,6}$/.test(pinValue)) { setPinError('اختار رمز من 4 إلى 6 أرقام.'); return; }
+    if (pinValue !== pinConfirm) { setPinError('الرمز وتأكيده مش متطابقين.'); return; }
+    setPinBusy(true);
+    setPinError('');
+    setPinNotice('');
+    const { error: pinSaveError } = await supabase.rpc('set_qamar_parent_pin', { p_profile_id: profile.id, p_pin: pinValue });
+    setPinBusy(false);
+    if (pinSaveError) {
+      setPinError('تعذر حفظ رمز ولي الأمر. جرّب مرة أخرى.');
+      return;
+    }
+    setPinExists(true);
+    setPinEditing(false);
+    setPinValue('');
+    setPinConfirm('');
+    setPinNotice('تم حفظ رمز ولي الأمر. استخدمه للخروج من وضع الطفل وتعديل الإعدادات.');
   }
 
   async function resolveRequest(requestId: string, approve: boolean) {
@@ -345,6 +379,68 @@ export function AudienceSettings({ profile, onSaved }: Props) {
             </>
           )}
         </div>
+
+        {profile.profile_type === 'child' && (
+          <div className="qwatch-card qparent-pin-card">
+            <div className="qwatch-head">
+              <div>
+                <h3><LockKeyhole size={15} /> رمز ولي الأمر (PIN)</h3>
+                <p>الرمز ده بيحمي إعدادات الطفل، وهو المطلوب للخروج من وضع الطفل أو طلب درس مباشر. من 4 إلى 6 أرقام ومتعلمهوش للطفل.</p>
+              </div>
+            </div>
+            {pinExists === null ? (
+              <p className="qwatch-empty">بنجيب حالة الرمز…</p>
+            ) : (
+              <>
+                <div className="qwatch-usage">
+                  <span className={pinExists ? 'is-good' : 'is-low'}>{pinExists ? 'رمز ولي الأمر متسجل لهذا الملف' : 'لسه مفيش رمز ولي أمر لهذا الملف'}</span>
+                </div>
+                {!pinEditing && (
+                  <button className="secondary-auth-button account-save-button" type="button" onClick={() => { setPinEditing(true); setPinError(''); setPinNotice(''); }}>
+                    <LockKeyhole size={16} /> تغيير رمز ولي الأمر
+                  </button>
+                )}
+                {pinEditing && (
+                  <form className="qparent-pin-form" onSubmit={(event) => void saveParentPin(event)}>
+                    <div className="parent-pin-row">
+                      <input
+                        className="onboarding-input"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={6}
+                        autoComplete="new-password"
+                        value={pinValue}
+                        onChange={(event) => setPinValue(event.target.value.replace(/[^0-9]/g, ''))}
+                        placeholder="الرمز الجديد"
+                        aria-label="رمز ولي الأمر الجديد"
+                        dir="ltr"
+                      />
+                      <input
+                        className="onboarding-input"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={6}
+                        autoComplete="new-password"
+                        value={pinConfirm}
+                        onChange={(event) => setPinConfirm(event.target.value.replace(/[^0-9]/g, ''))}
+                        placeholder="تأكيد الرمز"
+                        aria-label="تأكيد رمز ولي الأمر"
+                        dir="ltr"
+                      />
+                    </div>
+                    {pinError && <p className="form-error" role="alert">{pinError}</p>}
+                    <div className="qparent-pin-actions">
+                      <button className="secondary-auth-button account-save-button" type="submit" disabled={pinBusy}>{pinBusy ? 'بنحفظ…' : 'حفظ رمز ولي الأمر'}</button>
+                      {pinExists && <button className="text-button" type="button" disabled={pinBusy} onClick={() => { setPinEditing(false); setPinValue(''); setPinConfirm(''); setPinError(''); }}>إلغاء</button>}
+                    </div>
+                  </form>
+                )}
+                {pinNotice && <p className="form-success" role="status">{pinNotice}</p>}
+                {pinError && !pinEditing && <p className="form-error" role="alert">{pinError}</p>}
+              </>
+            )}
+          </div>
+        )}
       </>}
     </section>
   );

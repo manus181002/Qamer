@@ -72,6 +72,8 @@ export function OnboardingPage({ onCompleted, suggestedName = '', mode = 'setup'
   const [configurationLoading, setConfigurationLoading] = useState(true);
   const [configurationError, setConfigurationError] = useState('');
   const [guardianConsent, setGuardianConsent] = useState(false);
+  const [parentPin, setParentPin] = useState('');
+  const [parentPinConfirm, setParentPinConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -119,6 +121,8 @@ export function OnboardingPage({ onCompleted, suggestedName = '', mode = 'setup'
     const missingChoice = choiceGroups.find((group) => group.is_required && !(choiceSelections[group.id]?.length));
     if (missingChoice) { setError(`اختار قيمة في «${missingChoice.label_ar}» لأنه اختيار إجباري.`); return; }
     if (viewerType === 'child' && !guardianConsent) { setError('لازم ولي الأمر يؤكد إشرافه على ملف الطفل.'); return; }
+    if (viewerType === 'child' && !/^[0-9]{4,6}$/.test(parentPin)) { setError('اختار رمز ولي أمر من 4 إلى 6 أرقام.'); return; }
+    if (viewerType === 'child' && parentPin !== parentPinConfirm) { setError('رمز ولي الأمر وتأكيده مش متطابقين.'); return; }
     if (viewerType === 'adult' && ageBand !== '18_plus') { setError('اختار فئة 18 سنة أو أكثر للملف البالغ.'); return; }
     if (viewerType === 'child' && ageBand === '18_plus') { setError('اختار فئة عمرية من 3 إلى 17 سنة للملف الطفل.'); return; }
     const { data: { user } } = await supabase.auth.getUser();
@@ -188,6 +192,18 @@ export function OnboardingPage({ onCompleted, suggestedName = '', mode = 'setup'
       setError('تعذر حفظ الاختيارات الإضافية. راجع الاختيارات وحاول مرة أخرى.');
       return;
     }
+    if (viewerType === 'child') {
+      const { error: pinError } = await supabase.rpc('set_qamar_parent_pin', {
+        p_profile_id: viewer.id,
+        p_pin: parentPin,
+      });
+      if (pinError) {
+        await supabase.from('audience_profiles').delete().eq('id', viewer.id);
+        setBusy(false);
+        setError('تعذر حفظ رمز ولي الأمر. حاول مرة أخرى.');
+        return;
+      }
+    }
     setBusy(false);
     onCompleted(viewer.id);
   }
@@ -220,6 +236,40 @@ export function OnboardingPage({ onCompleted, suggestedName = '', mode = 'setup'
             </div>
           )}
           {viewerType === 'child' && <label className="consent-row"><input type="checkbox" checked={guardianConsent} onChange={(event) => setGuardianConsent(event.target.checked)} /><span>أنا ولي الأمر أو الوصي، وأوافق على إنشاء وإدارة ملف المشاهدة لهذا الطفل.</span></label>}
+          {viewerType === 'child' && (
+            <div className="parent-pin-setup">
+              <label className="field-label" htmlFor="parent-pin">رمز ولي الأمر <span className="required-tag">مطلوب</span></label>
+              <p className="field-hint">من 4 إلى 6 أرقام، تستخدمه للخروج من وضع الطفل أو تعديل إعداداته. متعلمهوش للطفل.</p>
+              <div className="parent-pin-row">
+                <input
+                  id="parent-pin"
+                  className="onboarding-input"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  autoComplete="new-password"
+                  value={parentPin}
+                  onChange={(event) => setParentPin(event.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="الرمز"
+                  dir="ltr"
+                />
+                <input
+                  id="parent-pin-confirm"
+                  className="onboarding-input"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  autoComplete="new-password"
+                  value={parentPinConfirm}
+                  onChange={(event) => setParentPinConfirm(event.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="تأكيد الرمز"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="onboarding-section">

@@ -1,12 +1,32 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, LockKeyhole, MoonStar, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, GraduationCap, LockKeyhole, MoonStar, ShieldCheck, Sparkles, UserRound, UsersRound } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { LimitedPreview } from './LimitedPreview';
 
 type AuthPanel = 'home' | 'signIn' | 'request' | 'preview';
+type AccountRole = 'parent' | 'regular' | 'teacher';
+
+const ROLE_COPY: Record<AccountRole, { title: string; detail: string; signedIn: string }> = {
+  parent: {
+    title: 'ولي أمر',
+    detail: 'أنشئ ملفات أطفال، حدد وقت المشاهدة، واستخدم رمز PIN لحماية الإعدادات.',
+    signedIn: 'سجّل دخولك كولي أمر، وبعدها هتضيف ملف طفل وتختار رمز PIN خاص بيك.',
+  },
+  regular: {
+    title: 'مستخدم عادي',
+    detail: 'شاهد الفيديوهات المعتمدة، وتابع منشئيك المفضلين.',
+    signedIn: 'سجّل دخولك لمشاهدة المحتوى المعتمد، وتقدر تضيف ملف طفل من الإعدادات في أي وقت.',
+  },
+  teacher: {
+    title: 'مدرس',
+    detail: 'قدّم طلبك في مساحة المدرس، وبعد توثيق الإدارة تستقبل جلسات تعليم مباشرة.',
+    signedIn: 'سجّل دخولك، وبعدها افتح «مساحة المدرس» من حسابي وقدّم طلب التوثيق.',
+  },
+};
 
 export function ParentAuth() {
   const [panel, setPanel] = useState<AuthPanel>('home');
+  const [role, setRole] = useState<AccountRole>('parent');
   const [googleBusy, setGoogleBusy] = useState(false);
   const [phoneBusy, setPhoneBusy] = useState(false);
   const [displayName, setDisplayName] = useState('');
@@ -86,11 +106,29 @@ export function ParentAuth() {
         <div className="auth-intro">
           <span className="eyebrow"><Sparkles size={15} /> مساحة تناسب العائلة</span>
           <h1>أهلاً بيك في قمر</h1>
-          <p>سجّل بحساب Google، أو اطلب حساب هاتف ينتظر موافقة الأدمن قبل تفعيله.</p>
+          <p>{ROLE_COPY[role].signedIn}</p>
         </div>
 
         {panel === 'home' && (
           <div className="auth-options">
+            <div className="auth-role-grid" role="radiogroup" aria-label="نوع الحساب">
+              <button type="button" role="radio" aria-checked={role === 'parent'} className={`auth-role-card${role === 'parent' ? ' selected' : ''}`} onClick={() => setRole('parent')}>
+                <span className="auth-role-icon"><UsersRound size={20} /></span>
+                <strong>{ROLE_COPY.parent.title}</strong>
+                <small>{ROLE_COPY.parent.detail}</small>
+              </button>
+              <button type="button" role="radio" aria-checked={role === 'regular'} className={`auth-role-card${role === 'regular' ? ' selected' : ''}`} onClick={() => setRole('regular')}>
+                <span className="auth-role-icon"><UserRound size={20} /></span>
+                <strong>{ROLE_COPY.regular.title}</strong>
+                <small>{ROLE_COPY.regular.detail}</small>
+              </button>
+              <button type="button" role="radio" aria-checked={role === 'teacher'} className={`auth-role-card${role === 'teacher' ? ' selected' : ''}`} onClick={() => setRole('teacher')}>
+                <span className="auth-role-icon"><GraduationCap size={20} /></span>
+                <strong>{ROLE_COPY.teacher.title}</strong>
+                <small>{ROLE_COPY.teacher.detail}</small>
+              </button>
+            </div>
+            {role === 'teacher' && <p className="auth-role-note"><GraduationCap size={15} /> مسار المدرس للبالغين فقط: حساب عادي ثم طلب توثيق من «حسابي ← مساحة المدرس». الإدارة هي اللي تعتمد ظهورك.</p>}
             <button className="google-button" type="button" onClick={() => void signInWithGoogle()} disabled={googleBusy}>
               <GoogleMark />
               <span>{googleBusy ? 'جارٍ فتح Google…' : 'المتابعة باستخدام Google'}</span>
@@ -144,7 +182,7 @@ export function ParentAuth() {
         )}
 
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="privacy-note"><ShieldCheck size={17} /><span>التسجيل مخصص للبالغ أو ولي الأمر. لا يمكن إنشاء حساب أدمن من هذه الصفحة، ولا تتاح بيانات الأطفال قبل تسجيل الدخول.</span></div>
+        <div className="privacy-note"><ShieldCheck size={17} /><span>التسجيل مخصص للبالغين (ولي أمر أو مستخدم عادي أو مدرس). لا يمكن إنشاء حساب أدمن من هذه الصفحة، ولا تتاح بيانات الأطفال قبل تسجيل الدخول. تقدر تغيّر نوع استخدامك من حسابك في أي وقت.</span></div>
       </section>
       <aside className="auth-aside">
         <div className="starfield starfield-a" /><div className="starfield starfield-b" />
