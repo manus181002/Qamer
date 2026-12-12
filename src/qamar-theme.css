@@ -2487,3 +2487,138 @@
     scroll-behavior: auto;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Parent gate + child-safe account
+   -------------------------------------------------------------------------- */
+
+.qparent-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(241, 199, 111, 0.45);
+  border-radius: 999px;
+  background: rgba(241, 199, 111, 0.12);
+  color: var(--qm-gold-300);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.qparent-entry:hover {
+  background: rgba(241, 199, 111, 0.2);
+}
+
+.qparent-entry:focus-visible {
+  outline: 2px solid var(--qm-gold-400);
+  outline-offset: 2px;
+}
+
+.qparent-gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 8, 20, 0.72);
+  backdrop-filter: blur(6px);
+  animation: qmFadeIn 0.2s ease both;
+}
+
+.qparent-gate {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px 24px;
+  border-radius: 24px;
+  background: #fff;
+  color: #17213f;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.4);
+}
+
+.qparent-gate-icon {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: #0a1226;
+  color: var(--qm-gold-400);
+}
+
+.qparent-gate h2 {
+  margin: 0;
+  font-size: 22px;
+  color: #0a1226;
+}
+
+.qparent-gate p {
+  margin: 0;
+  color: #5b6680;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.qparent-gate label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0a1226;
+}
+
+.qparent-gate input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid #d9dfeb;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 16px;
+  background: #f7f8fc;
+  color: #17213f;
+}
+
+.qparent-gate input:focus {
+  outline: 2px solid var(--qm-gold-400);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.qparent-gate-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.qparent-gate-actions .primary-button {
+  flex: 1;
+  min-height: 46px;
+}
+
+.qparent-gate-actions .secondary-auth-button {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 18px;
+}
+
+.child-watch-card .qwatch-head {
+  margin-bottom: 8px;
+}
+
+.child-watch-card .qwatch-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.child-watch-card .qwatch-usage {
+  margin-bottom: 0;
+}
+
+.child-parent-lock .account-card-heading {
+  margin-bottom: 12px;
+}

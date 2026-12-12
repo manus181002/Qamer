@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bell, Bookmark, Check, ChevronLeft, CircleUserRound, Crown, Film, LogOut,
+  Bell, Bookmark, Check, ChevronLeft, CircleUserRound, Clock3, Crown, Film, LockKeyhole, LogOut,
   ShieldCheck, SlidersHorizontal, Upload, UserPlus, UserRound, UsersRound,
 } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 import { AudienceSettings } from './AudienceSettings';
 import { MyVideoLibrary } from './MyVideoLibrary';
 import { CreatorPublicSettings } from './CreatorPublicSettings';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
+type WatchStatus = { daily_limit_minutes: number | null; bonus_minutes: number; seconds_watched: number; remaining_seconds: number | null };
 type AccountSection = 'menu' | 'details' | 'creator' | 'audience' | 'profiles' | 'videos' | 'notifications' | 'privacy' | 'vip';
 type NoticePreferences = { videoUpdates: boolean; productUpdates: boolean };
 
@@ -21,6 +23,7 @@ type Props = {
   activeProfileId: string;
   profilesRequest: number;
   onSelectProfile: (id: string) => void;
+  onRequestParentAccess: () => void;
   onAddChild: () => void;
   onUpload: () => void;
   onSaveName: (name: string) => Promise<{ error: string }>;
@@ -30,7 +33,7 @@ type Props = {
 
 export function AccountSettings({
   userId, accountName, email, phone, profile, profiles, activeProfileId, profilesRequest,
-  onSelectProfile, onAddChild, onUpload, onSaveName, onProfileSaved, onSignOut,
+  onSelectProfile, onRequestParentAccess, onAddChild, onUpload, onSaveName, onProfileSaved, onSignOut,
 }: Props) {
   const [section, setSection] = useState<AccountSection>('menu');
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -39,6 +42,8 @@ export function AccountSettings({
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<NoticePreferences>(() => readNoticePreferences(userId));
+  const [childWatch, setChildWatch] = useState<WatchStatus | null>(null);
+  const [childWatchLoading, setChildWatchLoading] = useState(false);
   const handledProfilesRequest = useRef(profilesRequest);
   useEffect(() => {
     const frame = requestAnimationFrame(() => headingRef.current?.focus());
@@ -52,6 +57,26 @@ export function AccountSettings({
       setSection('profiles');
     }
   }, [profilesRequest]);
+  useEffect(() => {
+    if (profile.profile_type !== 'child') {
+      setChildWatch(null);
+      return;
+    }
+    if (!supabase) return;
+    let active = true;
+    setChildWatchLoading(true);
+    void supabase.rpc('get_qamar_watch_status', { p_profile_id: profile.id }).then(({ data, error }) => {
+      if (!active) return;
+      if (!error && data && data[0]) setChildWatch(data[0] as WatchStatus);
+      setChildWatchLoading(false);
+    });
+    return () => { active = false; };
+  }, [profile.id, profile.profile_type]);
+  useEffect(() => {
+    if (profile.profile_type === 'child' && ['details', 'creator', 'audience', 'profiles', 'notifications', 'vip'].includes(section)) {
+      setSection('menu');
+    }
+  }, [profile.profile_type, section]);
 
   function updateNotifications(next: NoticePreferences) {
     setNotifications(next);
@@ -84,43 +109,90 @@ export function AccountSettings({
       {section === 'menu' ? (
         <>
           <div className="subpage-heading account-home-heading">
-            <span className="eyebrow"><CircleUserRound size={15} /> مساحة خاصة</span>
-            <h1 id="account-page-title" ref={headingRef} tabIndex={-1}>حسابي</h1>
-            <p>كل إعداداتك في مكان واحد. اختر قسماً لفتحه وتعديله.</p>
+            <span className="eyebrow"><CircleUserRound size={15} /> مساحة {profile.profile_type === 'child' ? 'آمنة' : 'خاصة'}</span>
+            <h1 id="account-page-title" ref={headingRef} tabIndex={-1}>{profile.profile_type === 'child' ? 'مساحتي' : 'حسابي'}</h1>
+            <p>{profile.profile_type === 'child' ? 'كل حاجة تخصك في مكان واحد، وإعدادات ولي أمرك محمية.' : 'كل إعداداتك في مكان واحد. اختر قسماً لفتحه وتعديله.'}</p>
           </div>
           <section className="account-identity-card">
             <span className="account-avatar"><CircleUserRound size={27} /></span>
             <span className="account-identity-copy">
-              <strong>{accountName || 'حساب قمر'}</strong>
+              <strong>{profile.profile_type === 'child' ? profile.display_name : (accountName || 'حساب قمر')}</strong>
               <small>
-                {profile.profile_type === 'child' ? 'ملف طفل بإشراف ولي الأمر' : 'ملف مشاهدة بالغ'}
-                {' · '}{profile.display_name} · {ageBandLabel(profile.age_band)}
+                {profile.profile_type === 'child'
+                  ? `ملف طفل بإشراف ولي الأمر · ${accountName || 'حساب قمر'} · ${ageBandLabel(profile.age_band)}`
+                  : `ملف مشاهدة بالغ · ${profile.display_name} · ${ageBandLabel(profile.age_band)}`}
               </small>
             </span>
             <ShieldCheck size={19} className="account-identity-shield" aria-label="ملف خاص وآمن" />
           </section>
-          <div className="account-menu-group" aria-label="إعدادات الحساب">
-            <h2>إعدادات الحساب</h2>
-            <AccountMenuItem
-              icon={<UsersRound size={19} />}
-              title="ملفات المشاهدة"
-              detail={`${profiles.length === 1 ? 'ملف واحد' : `${profiles.length} ملفات`} · التبديل وإضافة طفل`}
-              onClick={() => setSection('profiles')}
-            />
-            <AccountMenuItem icon={<UserRound size={19} />} title="بيانات الحساب" detail="اسم الحساب ومعلومات الدخول" onClick={() => setSection('details')} />
-            <AccountMenuItem icon={<CircleUserRound size={19} />} title="الاسم والصورة العامة" detail="ما يظهر بجانب الفيديوهات المعتمدة" onClick={() => setSection('creator')} />
-            <AccountMenuItem icon={<SlidersHorizontal size={19} />} title="ملف المشاهدة والفئات" detail={`${profile.display_name} · ${ageBandLabel(profile.age_band)}`} onClick={() => setSection('audience')} />
-            {profile.profile_type === 'child' && (
+
+          {profile.profile_type === 'child' && (
+            <section className="account-card child-watch-card">
+              <div className="qwatch-head">
+                <div>
+                  <h3><Clock3 size={16} /> وقت المشاهدة النهاردة</h3>
+                  <p>ولي أمرك هو اللي بيحدد وقت المشاهدة، والوقت محسوب على الخادم.</p>
+                </div>
+              </div>
+              {childWatchLoading ? (
+                <p className="qwatch-empty">بنجيب وقتك…</p>
+              ) : childWatch ? (
+                <div className="qwatch-usage">
+                  <span>{childWatch.daily_limit_minutes == null ? 'بدون حد يومي' : `الحد: ${childWatch.daily_limit_minutes} دقيقة`}</span>
+                  <span>شاهدت: {Math.floor(childWatch.seconds_watched / 60)} د</span>
+                  {childWatch.remaining_seconds != null && (
+                    <span className={childWatch.remaining_seconds <= 300 ? 'is-low' : 'is-good'}>فاضل: {Math.ceil(childWatch.remaining_seconds / 60)} د</span>
+                  )}
+                  {Boolean(childWatch.bonus_minutes) && <span className="is-good">وقت إضافي: {childWatch.bonus_minutes} د</span>}
+                </div>
+              ) : (
+                <p className="qwatch-empty">مش قادرين نجيب وقت المشاهدة دلوقتي.</p>
+              )}
+            </section>
+          )}
+
+          {profile.profile_type === 'child' ? (
+            <div className="account-menu-group" aria-label="مساحة الطفل">
+              <h2>مساحة الطفل</h2>
+              <AccountMenuItem icon={<Film size={19} />} title="فيديوهاتي" detail="الفيديوهات المنشورة وطلبات المراجعة" onClick={() => setSection('videos')} />
               <AccountMenuItem icon={<Upload size={19} />} title="رفع فيديو (لولي الأمر)" detail="أضف فيديو لملف الطفل للمراجعة" onClick={onUpload} />
-            )}
-            <AccountMenuItem icon={<Film size={19} />} title="فيديوهاتي" detail="الفيديوهات المنشورة وطلبات المراجعة" onClick={() => setSection('videos')} />
-          </div>
-          <div className="account-menu-group" aria-label="الإشعارات والخصوصية">
-            <h2>التفضيلات والخصوصية</h2>
-            <AccountMenuItem icon={<Bell size={19} />} title="التنبيهات" detail="تفضيلات التنبيه على هذا الجهاز" onClick={() => setSection('notifications')} />
-            <AccountMenuItem icon={<Bookmark size={19} />} title="الخصوصية والأمان" detail="كيف يحمي قمر بياناتك" onClick={() => setSection('privacy')} />
-            <AccountMenuItem icon={<Crown size={19} />} title="عضوية VIP" detail="الشراء غير متاح حالياً" onClick={() => setSection('vip')} />
-          </div>
+              <AccountMenuItem icon={<Bookmark size={19} />} title="الخصوصية والأمان" detail="كيف يحمي قمر بياناتك" onClick={() => setSection('privacy')} />
+            </div>
+          ) : (
+            <>
+              <div className="account-menu-group" aria-label="إعدادات الحساب">
+                <h2>إعدادات الحساب</h2>
+                <AccountMenuItem
+                  icon={<UsersRound size={19} />}
+                  title="ملفات المشاهدة"
+                  detail={`${profiles.length === 1 ? 'ملف واحد' : `${profiles.length} ملفات`} · التبديل وإضافة طفل`}
+                  onClick={() => setSection('profiles')}
+                />
+                <AccountMenuItem icon={<UserRound size={19} />} title="بيانات الحساب" detail="اسم الحساب ومعلومات الدخول" onClick={() => setSection('details')} />
+                <AccountMenuItem icon={<CircleUserRound size={19} />} title="الاسم والصورة العامة" detail="ما يظهر بجانب الفيديوهات المعتمدة" onClick={() => setSection('creator')} />
+                <AccountMenuItem icon={<SlidersHorizontal size={19} />} title="ملف المشاهدة والفئات" detail={`${profile.display_name} · ${ageBandLabel(profile.age_band)}`} onClick={() => setSection('audience')} />
+                <AccountMenuItem icon={<Film size={19} />} title="فيديوهاتي" detail="الفيديوهات المنشورة وطلبات المراجعة" onClick={() => setSection('videos')} />
+              </div>
+              <div className="account-menu-group" aria-label="الإشعارات والخصوصية">
+                <h2>التفضيلات والخصوصية</h2>
+                <AccountMenuItem icon={<Bell size={19} />} title="التنبيهات" detail="تفضيلات التنبيه على هذا الجهاز" onClick={() => setSection('notifications')} />
+                <AccountMenuItem icon={<Bookmark size={19} />} title="الخصوصية والأمان" detail="كيف يحمي قمر بياناتك" onClick={() => setSection('privacy')} />
+                <AccountMenuItem icon={<Crown size={19} />} title="عضوية VIP" detail="الشراء غير متاح حالياً" onClick={() => setSection('vip')} />
+              </div>
+            </>
+          )}
+
+          {profile.profile_type === 'child' && (
+            <section className="account-card child-parent-lock">
+              <div className="account-card-heading">
+                <span className="account-card-icon"><LockKeyhole size={20} /></span>
+                <div><h2>إعدادات ولي الأمر</h2><p>تغيير العمر أو الوقت أو الملفات محتاج كلمة مرور ولي الأمر.</p></div>
+              </div>
+              <button className="secondary-auth-button account-save-button" type="button" onClick={onRequestParentAccess}>
+                <LockKeyhole size={16} /> دخول ولي الأمر
+              </button>
+            </section>
+          )}
           <button className="signout-button" type="button" onClick={onSignOut}><LogOut size={17} /> تسجيل الخروج</button>
         </>
       ) : (

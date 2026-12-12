@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
-  ArrowRight, Check, ChevronDown, CircleUserRound, Home, MoonStar, PlusSquare,
+  ArrowRight, Check, ChevronDown, CircleUserRound, Home, LockKeyhole, MoonStar, PlusSquare,
   Settings2, ShieldCheck, Upload, UsersRound,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
@@ -30,6 +30,11 @@ export default function App() {
   const [addingChild, setAddingChild] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profilesRequest, setProfilesRequest] = useState(0);
+  const [parentGateOpen, setParentGateOpen] = useState(false);
+  const [parentGateTarget, setParentGateTarget] = useState<string | null>(null);
+  const [parentPassword, setParentPassword] = useState('');
+  const [parentGateError, setParentGateError] = useState('');
+  const [parentGateBusy, setParentGateBusy] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -120,12 +125,61 @@ export default function App() {
   const activeProfile = profiles.find((profile) => profile.id === activeProfileId) ?? profiles[0] ?? null;
   const mode: Mode = activeProfile?.profile_type === 'child' ? 'child' : 'adult';
 
+  const applyProfileSelection = useCallback((next: AudienceProfile) => {
+    setActiveProfileId(next.id);
+    setProfileMenuOpen(false);
+    if (next.profile_type === 'child' && (tab === 'profile' || tab === 'upload')) setTab('home');
+  }, [tab]);
+
   const selectProfile = useCallback((id: string) => {
     const next = profiles.find((profile) => profile.id === id);
-    setActiveProfileId(id);
-    setProfileMenuOpen(false);
-    if (next?.profile_type === 'child' && (tab === 'profile' || tab === 'upload')) setTab('home');
-  }, [profiles, tab]);
+    if (!next) return;
+    if (mode === 'child' && next.profile_type === 'adult') {
+      setParentGateTarget(id);
+      setParentPassword('');
+      setParentGateError('');
+      setParentGateOpen(true);
+      return;
+    }
+    applyProfileSelection(next);
+  }, [profiles, mode, applyProfileSelection]);
+
+  function requestParentAccess() {
+    setParentGateTarget(profiles.find((profile) => profile.profile_type === 'adult')?.id ?? null);
+    setParentPassword('');
+    setParentGateError('');
+    setParentGateOpen(true);
+  }
+
+  async function verifyParentPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !session?.user) return;
+    if (parentPassword.trim().length < 6) {
+      setParentGateError('اكتب كلمة مرور حساب ولي الأمر.');
+      return;
+    }
+    setParentGateBusy(true);
+    setParentGateError('');
+    const credentials = session.user.email
+      ? { email: session.user.email, password: parentPassword }
+      : { phone: session.user.phone ?? '', password: parentPassword };
+    const { error } = await supabase.auth.signInWithPassword(credentials);
+    setParentGateBusy(false);
+    if (error) {
+      setParentGateError('كلمة المرور مش صح. جرّب تاني أو اطلب من ولي أمرك.');
+      return;
+    }
+    const target = profiles.find((profile) => profile.id === parentGateTarget)
+      ?? profiles.find((profile) => profile.profile_type === 'adult');
+    if (target) {
+      setActiveProfileId(target.id);
+      setProfileMenuOpen(false);
+      setTab('account');
+    }
+    setParentGateOpen(false);
+    setParentGateTarget(null);
+    setParentPassword('');
+  }
 
   function openProfilesManager() {
     setProfileMenuOpen(false);
@@ -215,15 +269,22 @@ export default function App() {
             <span><strong>قمر</strong><small>QAMAR</small></span>
           </button>
           <div className="qapp-topbar-actions">
-            <ProfileSwitcher
-              profiles={profiles}
-              activeProfile={activeProfile}
-              open={profileMenuOpen}
-              menuRef={profileMenuRef}
-              onToggle={() => setProfileMenuOpen((current) => !current)}
-              onSelect={selectProfile}
-              onManage={openProfilesManager}
-            />
+            {mode === 'child' ? (
+              <button className="qparent-entry" type="button" onClick={requestParentAccess} aria-label="دخول ولي الأمر">
+                <LockKeyhole size={16} />
+                <span>ولي الأمر</span>
+              </button>
+            ) : (
+              <ProfileSwitcher
+                profiles={profiles}
+                activeProfile={activeProfile}
+                open={profileMenuOpen}
+                menuRef={profileMenuRef}
+                onToggle={() => setProfileMenuOpen((current) => !current)}
+                onSelect={selectProfile}
+                onManage={openProfilesManager}
+              />
+            )}
             <button className="qapp-icon-button" type="button" onClick={() => setTab('account')} aria-label="الحساب والإعدادات" title="الحساب والإعدادات"><Settings2 size={19} /></button>
           </div>
         </header>
@@ -279,6 +340,7 @@ export default function App() {
             activeProfileId={activeProfile.id}
             profilesRequest={profilesRequest}
             onSelectProfile={selectProfile}
+            onRequestParentAccess={requestParentAccess}
             onAddChild={() => setAddingChild(true)}
             onUpload={() => setTab('upload')}
             onSaveName={saveAccountName}
@@ -306,6 +368,37 @@ export default function App() {
         )}
         <NavButton active={tab === 'account'} label="حسابي" icon={<Settings2 size={23} />} onClick={() => setTab('account')} />
       </nav>
+
+      {parentGateOpen && (
+        <div
+          className="qparent-gate-backdrop"
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget && !parentGateBusy) setParentGateOpen(false); }}
+        >
+          <form className="qparent-gate" role="dialog" aria-modal="true" aria-labelledby="qparent-gate-title" onSubmit={(event) => void verifyParentPassword(event)} dir="rtl">
+            <span className="qparent-gate-icon"><LockKeyhole size={26} /></span>
+            <h2 id="qparent-gate-title">دخول ولي الأمر</h2>
+            <p>اكتب كلمة مرور حساب ولي الأمر عشان تخرج من وضع الأطفال أو تعدّل الإعدادات.</p>
+            <label htmlFor="qparent-gate-password">كلمة المرور</label>
+            <input
+              id="qparent-gate-password"
+              type="password"
+              autoFocus
+              autoComplete="current-password"
+              value={parentPassword}
+              onChange={(event) => setParentPassword(event.target.value)}
+              disabled={parentGateBusy}
+            />
+            {parentGateError && <p className="form-error" role="alert">{parentGateError}</p>}
+            <div className="qparent-gate-actions">
+              <button type="submit" className="primary-button" disabled={parentGateBusy}>
+                {parentGateBusy ? 'بنتحقق…' : 'دخول'}
+              </button>
+              <button type="button" className="secondary-auth-button" disabled={parentGateBusy} onClick={() => setParentGateOpen(false)}>إلغاء</button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }
