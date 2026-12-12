@@ -5,9 +5,10 @@ import {
 } from 'lucide-react';
 import { AudienceSettings } from './AudienceSettings';
 import { MyVideoLibrary } from './MyVideoLibrary';
+import { CreatorPublicSettings } from './CreatorPublicSettings';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
-type AccountSection = 'menu' | 'details' | 'audience' | 'videos' | 'notifications' | 'privacy' | 'vip';
+type AccountSection = 'menu' | 'details' | 'creator' | 'audience' | 'videos' | 'notifications' | 'privacy' | 'vip';
 type NoticePreferences = { videoUpdates: boolean; productUpdates: boolean };
 
 type Props = {
@@ -57,7 +58,7 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
   }
 
   const sectionTitles: Record<AccountSection, string> = {
-    menu: 'حسابي', details: 'بيانات الحساب', audience: 'ملف المشاهدة',
+    menu: 'حسابي', details: 'بيانات الحساب', creator: 'ملفي العام', audience: 'ملف المشاهدة',
     videos: 'فيديوهاتي', notifications: 'التنبيهات', privacy: 'الخصوصية والأمان', vip: 'عضوية VIP',
   };
 
@@ -78,6 +79,7 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
           <div className="account-menu-group" aria-label="إعدادات الحساب">
             <h2>إعدادات الحساب</h2>
             <AccountMenuItem icon={<UserRound size={19} />} title="بيانات الحساب" detail="اسم الحساب ومعلومات الدخول" onClick={() => setSection('details')} />
+            <AccountMenuItem icon={<CircleUserRound size={19} />} title="الاسم والصورة العامة" detail="ما يظهر بجانب الفيديوهات المعتمدة" onClick={() => setSection('creator')} />
             <AccountMenuItem icon={<SlidersHorizontal size={19} />} title="ملف المشاهدة والفئات" detail={`${profile.display_name} · ${ageBandLabel(profile.age_band)}`} onClick={() => setSection('audience')} />
             <AccountMenuItem icon={<Film size={19} />} title="فيديوهاتي" detail="الفيديوهات المنشورة وطلبات المراجعة" onClick={() => setSection('videos')} />
           </div>
@@ -123,6 +125,8 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
               </section>
             </>
           )}
+
+          {section === 'creator' && <CreatorPublicSettings userId={userId} />}
 
           {section === 'audience' && (
             <>

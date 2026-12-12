@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Bookmark, Heart, MessageCircle, Play, Search, Share2, UserCheck, UserPlus, Volume2, VolumeX, X } from 'lucide-react';
+import { Bookmark, CircleUserRound, Heart, MessageCircle, Play, Search, Share2, UserCheck, UserPlus, Volume2, VolumeX, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { CreatorProfile } from './CreatorProfile';
 
 type FeedRow = {
   id: string;
@@ -8,6 +9,9 @@ type FeedRow = {
   description: string | null;
   storage_path: string;
   submitted_at: string;
+  creator_id: string;
+  creator_display_name: string;
+  creator_avatar_path: string | null;
   like_count: number;
   comment_count: number;
   viewer_liked: boolean;
@@ -16,7 +20,7 @@ type FeedRow = {
   can_follow_creator: boolean;
 };
 
-type FeedVideo = FeedRow & { videoUrl: string | null; mediaError?: string };
+type FeedVideo = FeedRow & { videoUrl: string | null; creatorAvatarUrl: string | null; mediaError?: string };
 type CommentRow = { id: string; body: string; created_at: string };
 type Props = { profileId: string; followingOnly?: boolean; onEditPreferences?: () => void };
 const PAGE_SIZE = 20;
@@ -31,7 +35,8 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
   const [error, setError] = useState('');
   const [emptyReason, setEmptyReason] = useState<string | null>(null);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundAutoplayBlocked, setSoundAutoplayBlocked] = useState(false);
   const [manuallyPausedVideoId, setManuallyPausedVideoId] = useState<string | null>(null);
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [followBusyIds, setFollowBusyIds] = useState<Record<string, boolean>>({});
@@ -43,6 +48,7 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
   const [commentBody, setCommentBody] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentNotice, setCommentNotice] = useState('');
+  const [creatorProfileId, setCreatorProfileId] = useState<string | null>(null);
   const generationRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
@@ -52,15 +58,19 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
 
   const signedRows = useCallback(async (rows: FeedRow[]): Promise<FeedVideo[]> => {
     const client = supabase;
-    if (!client) return rows.map((row) => ({ ...row, videoUrl: null, mediaError: 'إعداد خدمة الفيديو غير مكتمل.' }));
+    if (!client) return rows.map((row) => ({ ...row, videoUrl: null, creatorAvatarUrl: null, mediaError: 'إعداد خدمة الفيديو غير مكتمل.' }));
     return Promise.all(rows.map(async (row) => {
-      const { data, error: signedError } = await client.storage
-        .from('qamar-videos')
-        .createSignedUrl(row.storage_path, 600);
+      const [videoResult, avatarResult] = await Promise.all([
+        client.storage.from('qamar-videos').createSignedUrl(row.storage_path, 600),
+        row.creator_avatar_path
+          ? client.storage.from('qamar-creator-avatars').createSignedUrl(row.creator_avatar_path, 600)
+          : Promise.resolve({ data: null, error: null }),
+      ]);
       return {
         ...row,
-        videoUrl: data?.signedUrl ?? null,
-        mediaError: signedError ? `تعذر تجهيز تشغيل الفيديو: ${signedError.message}` : undefined,
+        videoUrl: videoResult.data?.signedUrl ?? null,
+        creatorAvatarUrl: avatarResult.data?.signedUrl ?? null,
+        mediaError: videoResult.error ? `تعذر تجهيز تشغيل الفيديو: ${videoResult.error.message}` : undefined,
       };
     }));
   }, []);
@@ -168,29 +178,58 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
   }, [hasMore, loadMore, loading, videos.length]);
 
   useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const ratios = new Map<string, number>();
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset.videoId;
-        if (id) ratios.set(id, entry.isIntersecting ? entry.intersectionRatio : 0);
-      }
-      let bestId: string | null = null;
-      let bestRatio = 0.59;
-      for (const [id, ratio] of ratios) {
-        if (ratio > bestRatio) { bestId = id; bestRatio = ratio; }
-      }
-      setActiveVideoId(bestId);
-    }, { threshold: [0, 0.25, 0.5, 0.6, 0.75, 1] });
-    document.querySelectorAll<HTMLElement>('.qf-card[data-video-id]').forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
+    const list = listRef.current;
+    if (!list) return;
+    let frame = 0;
+    const updateActiveCard = () => {
+      frame = 0;
+      const listRect = list.getBoundingClientRect();
+      const listCenter = listRect.top + listRect.height / 2;
+      let nearestId: string | null = null;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      list.querySelectorAll<HTMLElement>('.qf-card[data-video-id]').forEach((card) => {
+        const rect = card.getBoundingClientRect();
+        const center = rect.top + rect.height / 2;
+        const distance = Math.abs(center - listCenter);
+        if (rect.bottom > listRect.top && rect.top < listRect.bottom && distance < nearestDistance) {
+          nearestId = card.dataset.videoId ?? null;
+          nearestDistance = distance;
+        }
+      });
+      setActiveVideoId(nearestId);
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateActiveCard);
+    };
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(scheduleUpdate, {
+      root: list,
+      threshold: [0, 0.25, 0.5, 0.6, 0.75, 1],
+    });
+    list.querySelectorAll<HTMLElement>('.qf-card[data-video-id]').forEach((card) => observer?.observe(card));
+    list.addEventListener('scroll', scheduleUpdate, { passive: true });
+    scheduleUpdate();
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      list.removeEventListener('scroll', scheduleUpdate);
+      observer?.disconnect();
+    };
   }, [videos]);
 
   useEffect(() => {
     for (const video of Object.values(videoRefs.current)) {
       if (!video) continue;
       if (video.dataset.videoId === activeVideoId && manuallyPausedVideoId !== activeVideoId) {
-        void video.play().catch(() => setManuallyPausedVideoId(video.dataset.videoId ?? null));
+        video.muted = !soundEnabled;
+        void video.play().catch(() => {
+          if (soundEnabled) {
+            video.muted = true;
+            setSoundEnabled(false);
+            setSoundAutoplayBlocked(true);
+            void video.play().catch(() => setManuallyPausedVideoId(video.dataset.videoId ?? null));
+          } else {
+            setManuallyPausedVideoId(video.dataset.videoId ?? null);
+          }
+        });
       } else {
         video.pause();
       }
@@ -199,6 +238,7 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
 
   useEffect(() => {
     setManuallyPausedVideoId(null);
+    setSoundAutoplayBlocked(false);
   }, [activeVideoId]);
 
   useEffect(() => {
@@ -386,6 +426,10 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
               ) : <div className="qf-media-error" role="status">{video.mediaError ?? 'الفيديو غير متاح حالياً.'}</div>}
               {video.videoUrl && manuallyPausedVideoId === video.id && <button className="qf-play-toggle" type="button" onClick={() => setManuallyPausedVideoId(null)} aria-label="استئناف تشغيل الفيديو"><Play size={28} fill="currentColor" aria-hidden="true" /></button>}
               <div className="qf-video-caption">
+                <button className="qf-creator-link" type="button" onClick={() => setCreatorProfileId(video.creator_id)} aria-label={`فتح ملف المنشئ ${video.creator_display_name}`}>
+                  <span className="qf-creator-link-avatar">{video.creatorAvatarUrl ? <img src={video.creatorAvatarUrl} alt="" referrerPolicy="no-referrer" /> : <CircleUserRound size={20} aria-hidden="true" />}</span>
+                  <span>{video.creator_display_name}</span>
+                </button>
                 <h3 className="qf-video-title">{video.title}</h3>
                 {video.description && <p className="qf-description">{video.description}</p>}
                 <time className="qf-date" dateTime={video.submitted_at}>{formatDate(video.submitted_at)}</time>
@@ -407,12 +451,21 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
                   {video.viewer_follows_creator ? <UserCheck size={21} aria-hidden="true" /> : <UserPlus size={21} aria-hidden="true" />}<span>{followBusyIds[video.id] ? 'جارٍ التحديث' : video.viewer_follows_creator ? 'تتابع' : 'متابعة'}</span>
                 </button>}
                 <button className="qf-action" type="button" onClick={() => {
-                  const next = !soundEnabled;
-                  setSoundEnabled(next);
                   const player = videoRefs.current[video.id];
-                  if (player) {
-                    player.muted = !next;
-                    if (next) void player.play().catch(() => setSoundEnabled(false));
+                  if (soundEnabled) {
+                    if (player) player.muted = true;
+                    setSoundEnabled(false);
+                    setSoundAutoplayBlocked(false);
+                  } else {
+                    setSoundAutoplayBlocked(false);
+                    if (player) {
+                      player.muted = false;
+                      void player.play().then(() => setSoundEnabled(true)).catch(() => {
+                        player.muted = true;
+                        setSoundEnabled(false);
+                        setSoundAutoplayBlocked(true);
+                      });
+                    } else setSoundEnabled(true);
                   }
                 }} aria-pressed={soundEnabled} aria-label={soundEnabled ? 'كتم الصوت' : 'تشغيل الصوت'}>
                   {soundEnabled ? <Volume2 size={22} aria-hidden="true" /> : <VolumeX size={22} aria-hidden="true" />}
@@ -425,6 +478,27 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
         ))}
         {hasMore && <button ref={paginationRef} className="qf-load-more qf-feed-pagination" type="button" onClick={() => void loadMore()} disabled={loadingMore}>{loadingMore ? 'جارٍ تحميل المزيد…' : 'تحميل المزيد'}</button>}
       </div>
+
+      {soundAutoplayBlocked && activeVideoId && <button className="qf-audio-blocked-hint" type="button" onClick={() => {
+        const player = videoRefs.current[activeVideoId];
+        if (!player) return;
+        player.muted = false;
+        void player.play().then(() => { setSoundEnabled(true); setSoundAutoplayBlocked(false); }).catch(() => {
+          player.muted = true;
+          setActionErrors((current) => ({ ...current, [activeVideoId]: 'منع المتصفح التشغيل المسموع التلقائي. استخدم زر الصوت للمحاولة مرة أخرى.' }));
+        });
+      }}><Volume2 size={16} /> اضغط لتشغيل الصوت</button>}
+
+      {creatorProfileId && <CreatorProfile
+        creatorId={creatorProfileId}
+        profileId={profileId}
+        onClose={() => setCreatorProfileId(null)}
+        onOpenVideo={(videoId) => {
+          setCreatorProfileId(null);
+          window.history.pushState({}, '', `/watch/${encodeURIComponent(videoId)}`);
+          setFeedVersion((current) => current + 1);
+        }}
+      />}
 
       {commentVideoId && (
         <div className="qf-sheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCommentVideoId(null); }}>
