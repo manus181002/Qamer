@@ -112,7 +112,7 @@ export default function App() {
       </header>
       {loadError && <p className="form-error app-load-error" role="alert">{loadError}</p>}
       <div className={`app-page${tab === 'home' || tab === 'following' ? ' app-page-feed' : ''}`}>
-        {(tab === 'home' || tab === 'following') && <VideoFeed profileId={audienceProfile.id} followingOnly={tab === 'following'} onEditPreferences={() => setTab('account')} />}
+        {(tab === 'home' || tab === 'following') && <VideoFeed profileId={audienceProfile.id} followingOnly={tab === 'following'} onEditPreferences={() => setTab('account')} onNavigate={(nextTab) => setTab(nextTab)} />}
         {tab === 'upload' && <section className="app-subpage"><div className="subpage-heading"><span className="eyebrow"><Upload size={15} /> مشاركة آمنة</span><h1>ارفع فيديو للمراجعة</h1><p>كل فيديو يظل خاصاً ولا يظهر في الموجز قبل موافقة الأدمن.</p></div><VideoUpload userId={session.user.id} /></section>}
         {tab === 'account' && <AccountSettings
           userId={session.user.id}

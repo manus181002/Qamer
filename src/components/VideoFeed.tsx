@@ -22,10 +22,11 @@ type FeedRow = {
 
 type FeedVideo = FeedRow & { videoUrl: string | null; creatorAvatarUrl: string | null; mediaError?: string };
 type CommentRow = { id: string; body: string; created_at: string };
-type Props = { profileId: string; followingOnly?: boolean; onEditPreferences?: () => void };
+type AppTab = 'home' | 'following' | 'upload' | 'account';
+type Props = { profileId: string; followingOnly?: boolean; onEditPreferences?: () => void; onNavigate: (tab: AppTab) => void };
 const PAGE_SIZE = 20;
 
-export function VideoFeed({ profileId, followingOnly = false, onEditPreferences }: Props) {
+export function VideoFeed({ profileId, followingOnly = false, onEditPreferences, onNavigate }: Props) {
   const [search, setSearch] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [videos, setVideos] = useState<FeedVideo[]>([]);
@@ -48,13 +49,44 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
   const [commentBody, setCommentBody] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentNotice, setCommentNotice] = useState('');
-  const [creatorProfileId, setCreatorProfileId] = useState<string | null>(null);
+  const [creatorProfileId, setCreatorProfileId] = useState<string | null>(() => getRouteCreatorId());
   const generationRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const listRef = useRef<HTMLDivElement | null>(null);
   const paginationRef = useRef<HTMLButtonElement | null>(null);
   const routeVideoId = getRouteVideoId();
+
+  const openCreatorProfile = useCallback((creatorId: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('creator', creatorId);
+    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    setCreatorProfileId(creatorId);
+  }, []);
+  const closeCreatorProfile = useCallback(() => {
+    setCreatorProfileId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('creator');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+  const navigateFromCreatorProfile = useCallback((nextTab: AppTab) => {
+    closeCreatorProfile();
+    onNavigate(nextTab);
+  }, [closeCreatorProfile, onNavigate]);
+  const openVideoFromCreatorProfile = useCallback((videoId: string) => {
+    setCreatorProfileId(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('creator');
+    url.pathname = `/watch/${encodeURIComponent(videoId)}`;
+    window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    setFeedVersion((current) => current + 1);
+  }, []);
+
+  useEffect(() => {
+    const syncCreatorRoute = () => setCreatorProfileId(getRouteCreatorId());
+    window.addEventListener('popstate', syncCreatorRoute);
+    return () => window.removeEventListener('popstate', syncCreatorRoute);
+  }, []);
 
   const signedRows = useCallback(async (rows: FeedRow[]): Promise<FeedVideo[]> => {
     const client = supabase;
@@ -426,7 +458,7 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
               ) : <div className="qf-media-error" role="status">{video.mediaError ?? 'الفيديو غير متاح حالياً.'}</div>}
               {video.videoUrl && manuallyPausedVideoId === video.id && <button className="qf-play-toggle" type="button" onClick={() => setManuallyPausedVideoId(null)} aria-label="استئناف تشغيل الفيديو"><Play size={28} fill="currentColor" aria-hidden="true" /></button>}
               <div className="qf-video-caption">
-                <button className="qf-creator-link" type="button" onClick={() => setCreatorProfileId(video.creator_id)} aria-label={`فتح ملف المنشئ ${video.creator_display_name}`}>
+                <button className="qf-creator-link" type="button" onClick={() => openCreatorProfile(video.creator_id)} aria-label={`فتح ملف المنشئ ${video.creator_display_name}`}>
                   <span className="qf-creator-link-avatar">{video.creatorAvatarUrl ? <img src={video.creatorAvatarUrl} alt="" referrerPolicy="no-referrer" /> : <CircleUserRound size={20} aria-hidden="true" />}</span>
                   <span>{video.creator_display_name}</span>
                 </button>
@@ -492,12 +524,9 @@ export function VideoFeed({ profileId, followingOnly = false, onEditPreferences 
       {creatorProfileId && <CreatorProfile
         creatorId={creatorProfileId}
         profileId={profileId}
-        onClose={() => setCreatorProfileId(null)}
-        onOpenVideo={(videoId) => {
-          setCreatorProfileId(null);
-          window.history.pushState({}, '', `/watch/${encodeURIComponent(videoId)}`);
-          setFeedVersion((current) => current + 1);
-        }}
+        onClose={closeCreatorProfile}
+        onOpenVideo={openVideoFromCreatorProfile}
+        onNavigate={navigateFromCreatorProfile}
       />}
 
       {commentVideoId && (
@@ -546,6 +575,17 @@ function emptyReasonMessage(reason: string) {
     preferences_or_categories: 'لا توجد فيديوهات معتمدة تطابق كل تفضيلات وفئات ملف المشاهدة حالياً.',
   };
   return messages[reason] ?? 'لا توجد فيديوهات معتمدة تطابق ملف المشاهدة حالياً.';
+}
+
+function getRouteCreatorId(): string | null {
+  const raw = new URLSearchParams(window.location.search).get('creator');
+  if (!raw) return null;
+  try {
+    const value = decodeURIComponent(raw);
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 function getRouteVideoId(): string | null {
