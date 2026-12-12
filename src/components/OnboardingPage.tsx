@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { Check, ChevronLeft, Ear, Eye, MoonStar, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, Ear, Eye, MoonStar, ShieldCheck, Sparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 type Category = { id: string; slug: string; label_ar: string; group_slug: string };
@@ -48,9 +48,15 @@ const onboardingSchema = z.object({
   musicPreference: z.enum(['any', 'with_music', 'no_music', 'sound_effects_only', 'quiet_sounds']),
 });
 
-type Props = { onCompleted: () => void; suggestedName?: string };
+type Props = {
+  onCompleted: (newProfileId?: string) => void;
+  suggestedName?: string;
+  mode?: 'setup' | 'add-child';
+  onCancel?: () => void;
+};
 
-export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
+export function OnboardingPage({ onCompleted, suggestedName = '', mode = 'setup', onCancel }: Props) {
+  const isAddChild = mode === 'add-child';
   const [displayName, setDisplayName] = useState(suggestedName);
   const [viewerType, setViewerType] = useState<ViewerType>('child');
   const [ageBand, setAgeBand] = useState('');
@@ -119,15 +125,17 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
     if (!user) { setError('انتهت الجلسة. سجّل الدخول من جديد.'); return; }
 
     setBusy(true);
-    const accountKind = viewerType === 'child' ? 'parent' : 'adult';
-    const { data: accountProfile, error: accountError } = await supabase.from('profiles')
-      .update({ display_name: parsed.data.displayName, account_kind: accountKind })
-      .eq('id', user.id).select('id').maybeSingle();
-    if (accountError || !accountProfile) {
-      setBusy(false);
-      console.error('Qamar profile setup failed', accountError?.code, accountError?.message);
-      setError('تعذر تجهيز بيانات الحساب. سجّل الخروج ثم الدخول مرة أخرى، وإذا استمرت المشكلة تواصل مع الأدمن.');
-      return;
+    if (!isAddChild) {
+      const accountKind = viewerType === 'child' ? 'parent' : 'adult';
+      const { data: accountProfile, error: accountError } = await supabase.from('profiles')
+        .update({ display_name: parsed.data.displayName, account_kind: accountKind })
+        .eq('id', user.id).select('id').maybeSingle();
+      if (accountError || !accountProfile) {
+        setBusy(false);
+        console.error('Qamar profile setup failed', accountError?.code, accountError?.message);
+        setError('تعذر تجهيز بيانات الحساب. سجّل الخروج ثم الدخول مرة أخرى، وإذا استمرت المشكلة تواصل مع الأدمن.');
+        return;
+      }
     }
 
     const { data: viewer, error: viewerError } = await supabase.from('audience_profiles').insert({
@@ -181,28 +189,36 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
       return;
     }
     setBusy(false);
-    onCompleted();
+    onCompleted(viewer.id);
   }
 
   return (
     <main className="onboarding-shell">
       <header className="onboarding-topbar">
-        <a className="brand" href="#setup"><span className="brand-mark"><MoonStar size={25} /></span><span><strong>قمر</strong><small>Qamar</small></span></a>
-        <span className="onboarding-progress">الخطوة 1 من 1 · تخصيص الملف</span>
+        {isAddChild ? (
+          <button className="text-button auth-back onboarding-back" type="button" onClick={onCancel}>
+            <ArrowRight size={15} /> رجوع للحساب
+          </button>
+        ) : (
+          <a className="brand" href="#setup"><span className="brand-mark"><MoonStar size={25} /></span><span><strong>قمر</strong><small>Qamar</small></span></a>
+        )}
+        <span className="onboarding-progress">{isAddChild ? 'إضافة ملف طفل' : 'الخطوة 1 من 1 · تخصيص الملف'}</span>
       </header>
       <form className="onboarding-content" onSubmit={submit}>
         <div className="onboarding-heading">
-          <span className="eyebrow"><Sparkles size={15} /> تجربة على مقاسك</span>
-          <h1>خلّينا نختار المحتوى المناسب</h1>
+          <span className="eyebrow"><Sparkles size={15} /> {isAddChild ? 'ملف جديد تحت إشرافك' : 'تجربة على مقاسك'}</span>
+          <h1>{isAddChild ? 'خلّينا نجهّز ملف طفل جديد' : 'خلّينا نختار المحتوى المناسب'}</h1>
           <p>الاختيارات الأساسية مطلوبة عشان نطابق الفيديوهات. التفضيلات الحسية اختيارية وتقدر تغيّرها لاحقاً.</p>
         </div>
 
         <section className="onboarding-section">
-          <div className="section-title"><span className="section-step">١</span><div><h2>مين هيستخدم الملف؟</h2><p>اختر ملف بالغ، أو طفل تحت إشراف ولي الأمر.</p></div></div>
-          <div className="choice-grid two-col">
-            <button className={`choice-card ${viewerType === 'child' ? 'selected' : ''}`} type="button" onClick={() => { setViewerType('child'); setAgeBand(''); }}><span className="choice-emoji">🌙</span><strong>ملف طفل</strong><small>ينشئه أو يديره ولي الأمر</small>{viewerType === 'child' && <Check className="choice-check" size={17} />}</button>
-            <button className={`choice-card ${viewerType === 'adult' ? 'selected' : ''}`} type="button" onClick={() => { setViewerType('adult'); setAgeBand('18_plus'); }}><span className="choice-emoji">✨</span><strong>ملفي الشخصي</strong><small>للبالغين 18 سنة أو أكثر</small>{viewerType === 'adult' && <Check className="choice-check" size={17} />}</button>
-          </div>
+          <div className="section-title"><span className="section-step">١</span><div><h2>{isAddChild ? 'ملف طفل بإشراف ولي الأمر' : 'مين هيستخدم الملف؟'}</h2><p>{isAddChild ? 'هيتضاف الملف لحسابك، وتقدر تخصص محتواه وتحدد وقت المشاهدة بعد ما نخلص.' : 'اختر ملف بالغ، أو طفل تحت إشراف ولي الأمر.'}</p></div></div>
+          {!isAddChild && (
+            <div className="choice-grid two-col">
+              <button className={`choice-card ${viewerType === 'child' ? 'selected' : ''}`} type="button" onClick={() => { setViewerType('child'); setAgeBand(''); }}><span className="choice-emoji">🌙</span><strong>ملف طفل</strong><small>ينشئه أو يديره ولي الأمر</small>{viewerType === 'child' && <Check className="choice-check" size={17} />}</button>
+              <button className={`choice-card ${viewerType === 'adult' ? 'selected' : ''}`} type="button" onClick={() => { setViewerType('adult'); setAgeBand('18_plus'); }}><span className="choice-emoji">✨</span><strong>ملفي الشخصي</strong><small>للبالغين 18 سنة أو أكثر</small>{viewerType === 'adult' && <Check className="choice-check" size={17} />}</button>
+            </div>
+          )}
           {viewerType === 'child' && <label className="consent-row"><input type="checkbox" checked={guardianConsent} onChange={(event) => setGuardianConsent(event.target.checked)} /><span>أنا ولي الأمر أو الوصي، وأوافق على إنشاء وإدارة ملف المشاهدة لهذا الطفل.</span></label>}
         </section>
 
@@ -243,7 +259,7 @@ export function OnboardingPage({ onCompleted, suggestedName = '' }: Props) {
         </section>}
 
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="onboarding-submit"><div className="privacy-note"><ShieldCheck size={17} /><span>هنستخدم الاختيارات لمطابقة المحتوى فقط، ومش هنستخدمها للإعلانات أو استنتاج حالة صحية.</span></div><button className="primary-button" type="submit" disabled={busy || configurationLoading}>{busy ? 'جارٍ حفظ اختياراتك…' : configurationLoading ? 'جارٍ تحميل الاختيارات…' : 'حفظ ومتابعة'} <ChevronLeft size={18} /></button></div>
+        <div className="onboarding-submit"><div className="privacy-note"><ShieldCheck size={17} /><span>هنستخدم الاختيارات لمطابقة المحتوى فقط، ومش هنستخدمها للإعلانات أو استنتاج حالة صحية.</span></div><button className="primary-button" type="submit" disabled={busy || configurationLoading}>{busy ? 'جارٍ حفظ اختياراتك…' : configurationLoading ? 'جارٍ تحميل الاختيارات…' : isAddChild ? 'إضافة ملف الطفل' : 'حفظ ومتابعة'} <ChevronLeft size={18} /></button></div>
       </form>
     </main>
   );

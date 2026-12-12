@@ -4,6 +4,7 @@ import App from './App';
 import { AdminPortal } from './components/AdminPortal';
 import InstallPrompt from './components/InstallPrompt';
 import './styles.css';
+import './qamar-theme.css';
 
 function AppRouter() {
   const path = window.location.pathname;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, CircleAlert, RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import { Check, CircleAlert, Clock3, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 type Profile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
@@ -12,6 +12,19 @@ type Preferences = {
   content_source: string;
   viewing_goal: string;
   sensory_preferences: string[];
+};
+type WatchStatus = {
+  daily_limit_minutes: number | null;
+  bonus_minutes: number;
+  seconds_watched: number;
+  remaining_seconds: number | null;
+};
+type WatchRequest = {
+  id: string;
+  requested_minutes: number;
+  status: string;
+  created_at: string;
+  resolved_at: string | null;
 };
 
 type Props = { profile: Profile; onSaved: () => void };
@@ -34,6 +47,7 @@ const sensoryOptions = [
   { value: 'reduce_loud_sounds', label: 'تقليل الأصوات المرتفعة' },
   { value: 'calm_interface', label: 'واجهة هادئة' },
 ];
+const watchLimits = [15, 30, 45, 60];
 
 export function AudienceSettings({ profile, onSaved }: Props) {
   const [name, setName] = useState(profile.display_name);
@@ -53,6 +67,100 @@ export function AudienceSettings({ profile, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [watch, setWatch] = useState<WatchStatus | null>(null);
+  const [watchLoading, setWatchLoading] = useState(true);
+  const [watchError, setWatchError] = useState('');
+  const [watchNotice, setWatchNotice] = useState('');
+  const [watchReload, setWatchReload] = useState(0);
+  const [limitSaving, setLimitSaving] = useState(false);
+  const [customLimit, setCustomLimit] = useState('');
+  const [requests, setRequests] = useState<WatchRequest[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(true);
+  const [requestBusy, setRequestBusy] = useState('');
+
+  useEffect(() => {
+    if (!supabase) {
+      setWatchLoading(false);
+      setRequestsLoading(false);
+      return;
+    }
+    let active = true;
+    setWatchLoading(true);
+    setRequestsLoading(true);
+    setWatchError('');
+    void Promise.all([
+      supabase.rpc('get_qamar_watch_status', { p_profile_id: profile.id }),
+      supabase.rpc('get_qamar_watch_time_requests', { p_profile_id: profile.id }),
+    ]).then(([statusResult, requestResult]) => {
+      if (!active) return;
+      if (statusResult.error) {
+        setWatchError('تعذر تحميل إعدادات وقت المشاهدة لهذا الملف.');
+      } else {
+        const row = (Array.isArray(statusResult.data) ? statusResult.data[0] : statusResult.data) as WatchStatus | null;
+        setWatch(row ? {
+          daily_limit_minutes: row.daily_limit_minutes ?? null,
+          bonus_minutes: row.bonus_minutes ?? 0,
+          seconds_watched: row.seconds_watched ?? 0,
+          remaining_seconds: row.remaining_seconds ?? null,
+        } : null);
+      }
+      if (!requestResult.error) setRequests((requestResult.data ?? []) as WatchRequest[]);
+      setWatchLoading(false);
+      setRequestsLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      setWatchError('تعذر تحميل إعدادات وقت المشاهدة لهذا الملف.');
+      setWatchLoading(false);
+      setRequestsLoading(false);
+    });
+    return () => { active = false; };
+  }, [profile.id, watchReload]);
+
+  async function setLimit(minutes: number | null) {
+    if (!supabase) return;
+    setLimitSaving(true);
+    setWatchError('');
+    setWatchNotice('');
+    const { error: limitError } = await supabase.rpc('set_qamar_watch_limit', {
+      p_profile_id: profile.id,
+      p_daily_limit_minutes: minutes,
+    });
+    setLimitSaving(false);
+    if (limitError) {
+      setWatchError('تعذر حفظ حد المشاهدة. جرّب مرة أخرى.');
+      return;
+    }
+    setWatchNotice(minutes === null ? 'تم إيقاف الحد اليومي لهذا الملف.' : `تم تحديد ${minutes} دقيقة مشاهدة يومياً.`);
+    setWatchReload((current) => current + 1);
+  }
+
+  function applyCustomLimit() {
+    const value = Number.parseInt(customLimit, 10);
+    if (!Number.isFinite(value) || value < 5 || value > 720) {
+      setWatchError('اكتب حداً بين 5 و720 دقيقة.');
+      return;
+    }
+    setCustomLimit('');
+    void setLimit(value);
+  }
+
+  async function resolveRequest(requestId: string, approve: boolean) {
+    if (!supabase) return;
+    setRequestBusy(requestId);
+    setWatchError('');
+    setWatchNotice('');
+    const { error: resolveError } = await supabase.rpc('resolve_qamar_watch_time_request', {
+      p_request_id: requestId,
+      p_approve: approve,
+    });
+    setRequestBusy('');
+    if (resolveError) {
+      setWatchError('تعذر تحديث الطلب. جرّب مرة أخرى.');
+      return;
+    }
+    setWatchNotice(approve ? 'تمت الموافقة على الوقت الإضافي.' : 'تم رفض طلب الوقت الإضافي.');
+    setWatchReload((current) => current + 1);
+  }
 
   useEffect(() => {
     if (!supabase) { setError('إعداد Supabase غير مكتمل.'); setLoadFailed(true); setLoading(false); return; }
@@ -153,7 +261,103 @@ export function AudienceSettings({ profile, onSaved }: Props) {
         {error && <p className="form-error" role="alert"><CircleAlert size={16} />{error}</p>}
         {notice && <p className="form-success" role="status"><Check size={16} />{notice}</p>}
         <button className="secondary-auth-button account-save-button" type="button" onClick={() => void save()} disabled={busy}><Save size={16} />{busy ? 'جارٍ الحفظ…' : 'حفظ إعدادات ملف المشاهدة'}</button>
+
+        <div className="qwatch-card">
+          <div className="qwatch-head">
+            <div>
+              <h3><Clock3 size={15} /> وقت المشاهدة اليومي</h3>
+              <p>{profile.profile_type === 'child' ? 'حد يومي محسوب على الخادم. لما الوقت يخلص، الموجز يتقفل، وطفلك يقدر يطلب وقت إضافي منك.' : 'حد يومي محسوب على الخادم. لما الوقت يخلص، الموجز يتقفل، وتقدر تطلب وقت إضافي من هنا.'}</p>
+            </div>
+          </div>
+          {watchLoading ? (
+            <p className="qwatch-empty">بنجيب إعدادات الوقت…</p>
+          ) : (
+            <>
+              <div className="qwatch-usage">
+                <span>{watch?.daily_limit_minutes == null ? 'بدون حد يومي' : `الحد: ${watch.daily_limit_minutes} دقيقة`}</span>
+                <span>{watch ? `شاهد اليوم: ${Math.floor(watch.seconds_watched / 60)} د` : 'شاهد اليوم: —'}</span>
+                {watch?.remaining_seconds != null && (
+                  <span className={watch.remaining_seconds <= 300 ? 'is-low' : 'is-good'}>
+                    باقي: {Math.ceil(watch.remaining_seconds / 60)} د
+                  </span>
+                )}
+                {Boolean(watch?.bonus_minutes) && <span className="is-good">وقت إضافي: {watch?.bonus_minutes} د</span>}
+              </div>
+              <div className="chip-row">
+                <button
+                  type="button"
+                  className={`select-chip ${watch?.daily_limit_minutes == null ? 'selected' : ''}`}
+                  disabled={limitSaving}
+                  onClick={() => void setLimit(null)}
+                >
+                  بدون حد
+                </button>
+                {watchLimits.map((minutes) => (
+                  <button
+                    key={minutes}
+                    type="button"
+                    className={`select-chip ${watch?.daily_limit_minutes === minutes ? 'selected' : ''}`}
+                    disabled={limitSaving}
+                    onClick={() => void setLimit(minutes)}
+                  >
+                    {minutes} دقيقة
+                  </button>
+                ))}
+              </div>
+              <div className="qwatch-custom">
+                <input
+                  type="number"
+                  min={5}
+                  max={720}
+                  inputMode="numeric"
+                  value={customLimit}
+                  onChange={(event) => setCustomLimit(event.target.value)}
+                  placeholder="مخصص (5–720)"
+                  aria-label="حد مشاهدة مخصص بالدقائق"
+                />
+                <button type="button" disabled={limitSaving} onClick={applyCustomLimit}>تطبيق</button>
+              </div>
+              {watchError && <p className="form-error" role="alert">{watchError}</p>}
+              {watchNotice && <p className="form-success" role="status">{watchNotice}</p>}
+              <div className="qwatch-requests">
+                <h4>طلبات وقت إضافي</h4>
+                {requestsLoading ? (
+                  <p className="qwatch-empty">بنجيب الطلبات…</p>
+                ) : requests.length === 0 ? (
+                  <p className="qwatch-empty">مفيش طلبات وقت إضافي لحد دلوقتي.</p>
+                ) : (
+                  requests.map((request) => (
+                    <div className={`qwatch-request-row${request.status === 'pending' ? ' is-pending' : ''}`} key={request.id}>
+                      <span className="qwatch-request-copy">
+                        <strong>{request.requested_minutes} دقائق إضافية</strong>
+                        <small>{formatWatchDate(request.created_at)} · {requestStatusLabel(request.status)}</small>
+                      </span>
+                      {request.status === 'pending' && (
+                        <span className="qwatch-request-actions">
+                          <button className="qwatch-approve" type="button" disabled={requestBusy === request.id} onClick={() => void resolveRequest(request.id, true)}>موافقة</button>
+                          <button className="qwatch-reject" type="button" disabled={requestBusy === request.id} onClick={() => void resolveRequest(request.id, false)}>رفض</button>
+                        </span>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </>}
     </section>
   );
+}
+
+function requestStatusLabel(status: string) {
+  if (status === 'approved') return 'تمت الموافقة';
+  if (status === 'rejected') return 'مرفوض';
+  return 'قيد المراجعة';
+}
+
+function formatWatchDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('ar', { dateStyle: 'short', timeStyle: 'short' }).format(date);
 }

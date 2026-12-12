@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { CircleUserRound, Home, MoonStar, Settings2, ShieldCheck, Upload, UsersRound } from 'lucide-react';
+import {
+  ArrowRight, Check, ChevronDown, CircleUserRound, Home, MoonStar, PlusSquare,
+  Settings2, ShieldCheck, Upload, UsersRound,
+} from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { ParentAuth } from './components/ParentAuth';
 import { OnboardingPage } from './components/OnboardingPage';
@@ -12,15 +15,22 @@ import { PersonalProfile } from './components/PersonalProfile';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
 type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
+type Mode = 'adult' | 'child';
+
+const ACTIVE_PROFILE_KEY = 'qamar-active-profile';
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(Boolean(supabase));
-  const [onboarding, setOnboarding] = useState(false);
-  const [audienceProfile, setAudienceProfile] = useState<AudienceProfile | null>(null);
+  const [profiles, setProfiles] = useState<AudienceProfile[]>([]);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [accountName, setAccountName] = useState('');
   const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useState<AppTab>('home');
+  const [addingChild, setAddingChild] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [profilesRequest, setProfilesRequest] = useState(0);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!supabase) return;
@@ -36,8 +46,10 @@ export default function App() {
       setSession(nextSession);
       if (!nextSession) {
         setAccountName('');
-        setAudienceProfile(null);
-        setOnboarding(false);
+        setProfiles([]);
+        setActiveProfileId(null);
+        setAddingChild(false);
+        setProfileMenuOpen(false);
         setTab('home');
       }
       setLoading(false);
@@ -48,37 +60,83 @@ export default function App() {
     };
   }, []);
 
+  const loadProfiles = useCallback(async (selectId?: string | null) => {
+    if (!supabase || !session?.user.id) return false;
+    const [accountResult, audienceResult] = await Promise.all([
+      supabase.from('profiles').select('display_name').eq('id', session.user.id).maybeSingle(),
+      supabase.from('audience_profiles')
+        .select('id,display_name,profile_type,age_band')
+        .eq('owner_id', session.user.id)
+        .order('created_at'),
+    ]);
+    if (accountResult.error || audienceResult.error) {
+      setLoadError('تعذر تحميل ملفات المشاهدة. تأكد من تطبيق تحديث قاعدة البيانات ثم أعد المحاولة.');
+      return false;
+    }
+    const list = (audienceResult.data ?? []) as AudienceProfile[];
+    setProfiles(list);
+    setAccountName(accountResult.data?.display_name ?? session.user.user_metadata?.full_name ?? '');
+    setLoadError('');
+    setActiveProfileId((current) => {
+      const preferred = selectId ?? current ?? readStoredProfileId(session.user.id);
+      return list.find((profile) => profile.id === preferred)?.id ?? list[0]?.id ?? null;
+    });
+    return true;
+  }, [session?.user.id, session?.user.user_metadata?.full_name]);
+
   useEffect(() => {
-    if (!supabase || !session?.user.id) return;
+    if (!supabase || !session?.user.id) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     setLoading(true);
-    Promise.all([
-      supabase.from('profiles').select('display_name').eq('id', session.user.id).maybeSingle(),
-      supabase.from('audience_profiles').select('id,display_name,profile_type,age_band').eq('owner_id', session.user.id).order('created_at').limit(1).maybeSingle(),
-    ]).then(([accountResult, audienceResult]) => {
-      if (!active) return;
-      if (accountResult.error || audienceResult.error) {
-        setLoadError('تعذر تحميل ملفك. تأكد من تطبيق تحديث قاعدة البيانات ثم أعد المحاولة.');
-        setLoading(false);
-        return;
-      }
-      setAccountName(accountResult.data?.display_name ?? session.user.user_metadata?.full_name ?? '');
-      setAudienceProfile((audienceResult.data as AudienceProfile | null) ?? null);
-      setOnboarding(!audienceResult.data);
-      setLoadError('');
-      setLoading(false);
+    void loadProfiles().finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [session?.user.id]);
+  }, [loadProfiles, session?.user.id]);
 
-  async function refreshAudience() {
-    if (!supabase || !session?.user.id) return;
-    const { data, error } = await supabase.from('audience_profiles')
-      .select('id,display_name,profile_type,age_band')
-      .eq('owner_id', session.user.id).order('created_at').limit(1).maybeSingle();
-    if (error) { setLoadError('اتحفظت اختياراتك، لكن تعذر تحميل الملف. أعد تحديث الصفحة.'); return; }
-    setAudienceProfile((data as AudienceProfile | null) ?? null);
-    setOnboarding(!data);
+  useEffect(() => {
+    if (!session?.user.id || !activeProfileId) return;
+    writeStoredProfileId(session.user.id, activeProfileId);
+  }, [activeProfileId, session?.user.id]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+    };
+  }, [profileMenuOpen]);
+
+  const activeProfile = profiles.find((profile) => profile.id === activeProfileId) ?? profiles[0] ?? null;
+  const mode: Mode = activeProfile?.profile_type === 'child' ? 'child' : 'adult';
+
+  const selectProfile = useCallback((id: string) => {
+    const next = profiles.find((profile) => profile.id === id);
+    setActiveProfileId(id);
+    setProfileMenuOpen(false);
+    if (next?.profile_type === 'child' && (tab === 'profile' || tab === 'upload')) setTab('home');
+  }, [profiles, tab]);
+
+  function openProfilesManager() {
+    setProfileMenuOpen(false);
+    setTab('account');
+    setProfilesRequest((current) => current + 1);
+  }
+
+  async function handleOnboardingCompleted(newProfileId?: string) {
+    setAddingChild(false);
+    await loadProfiles(newProfileId ?? null);
+    setTab('home');
   }
 
   function openVideoFromProfile(videoId: string) {
@@ -101,53 +159,217 @@ export default function App() {
 
   if (window.location.pathname === '/activate') return <PhoneActivationPage />;
   if (!supabase) return <SetupRequired />;
-  if (loading) return <main className="loading-screen"><div className="brand-mark"><MoonStar size={26} /></div><p>بنجهّز مساحتك الآمنة…</p></main>;
+  if (loading) {
+    return (
+      <main className="loading-screen">
+        <div className="brand-mark"><MoonStar size={26} /></div>
+        <p>بنجهّز مساحتك الآمنة…</p>
+      </main>
+    );
+  }
   if (!session) return <ParentAuth />;
-  if (onboarding || !audienceProfile) {
-    return <OnboardingPage onCompleted={() => void refreshAudience()} suggestedName={accountName} />;
+
+  if (addingChild) {
+    return (
+      <OnboardingPage
+        mode="add-child"
+        suggestedName=""
+        onCompleted={(newProfileId) => void handleOnboardingCompleted(newProfileId)}
+        onCancel={() => { setAddingChild(false); setTab('account'); }}
+      />
+    );
   }
 
+  if (!profiles.length) {
+    if (loadError) {
+      return (
+        <main className="loading-screen">
+          <div className="setup-card">
+            <div className="brand-mark"><MoonStar size={26} /></div>
+            <h1>مش قادرين نحمّل ملفاتك</h1>
+            <p>{loadError}</p>
+            <button className="primary-button" type="button" onClick={() => void loadProfiles()}>حاول مرة أخرى</button>
+          </div>
+        </main>
+      );
+    }
+    return (
+      <OnboardingPage
+        suggestedName={accountName}
+        onCompleted={(newProfileId) => void handleOnboardingCompleted(newProfileId)}
+      />
+    );
+  }
+
+  if (!activeProfile) return null;
+
+  const isFeed = tab === 'home' || tab === 'following';
+  const showTopbar = !isFeed && tab !== 'profile';
+
   return (
-    <main className={`qamar-app-shell${tab === 'profile' ? ' qamar-profile-mode' : ''}`} dir="rtl">
-      {tab !== 'profile' && <header className="app-topbar">
-        <button className="brand app-brand-button" type="button" onClick={() => setTab('home')} aria-label="قمر - الرئيسية">
-          <span className="brand-mark"><MoonStar size={23} strokeWidth={1.8} /></span>
-          <span><strong>قمر</strong><small>Qamar</small></span>
-        </button>
-        <div className="app-topbar-actions">
-          <span className="secure-label"><ShieldCheck size={15} /> {audienceProfile.profile_type === 'child' ? 'بإشراف ولي الأمر' : 'ملف بالغ'}</span>
-          <button className="icon-button app-settings-shortcut" type="button" onClick={() => setTab('account')} aria-label="الحساب والإعدادات" title="الحساب والإعدادات"><Settings2 size={18} /></button>
-        </div>
-      </header>}
-      {loadError && <p className="form-error app-load-error" role="alert">{loadError}</p>}
-      <div className={`app-page${tab === 'home' || tab === 'following' ? ' app-page-feed' : ''}${tab === 'profile' ? ' app-page-profile' : ''}`}>
-        {(tab === 'home' || tab === 'following') && <VideoFeed profileId={audienceProfile.id} followingOnly={tab === 'following'} onEditPreferences={() => setTab('account')} onNavigate={(nextTab) => setTab(nextTab)} />}
-        {tab === 'upload' && <section className="app-subpage"><div className="subpage-heading"><span className="eyebrow"><Upload size={15} /> مشاركة آمنة</span><h1>ارفع فيديو للمراجعة</h1><p>كل فيديو يظل خاصاً ولا يظهر في الموجز قبل موافقة الأدمن.</p></div><VideoUpload userId={session.user.id} /></section>}
-        {tab === 'profile' && <PersonalProfile userId={session.user.id} profileId={audienceProfile.id} onNavigate={(nextTab) => setTab(nextTab)} onOpenVideo={openVideoFromProfile} />}
-        {tab === 'account' && <AccountSettings
-          userId={session.user.id}
-          accountName={accountName}
-          email={session.user.email}
-          phone={session.user.phone}
-          profile={audienceProfile}
-          onSaveName={saveAccountName}
-          onProfileSaved={() => void refreshAudience()}
-          onSignOut={() => { if (supabase) void supabase.auth.signOut(); }}
-        />}
+    <main className={`qapp${isFeed ? ' is-feed' : ''}`} dir="rtl" data-mode={mode}>
+      {showTopbar && (
+        <header className="qapp-topbar">
+          <button className="qapp-brand" type="button" onClick={() => setTab('home')} aria-label="قمر - الرئيسية">
+            <span className="qapp-brand-mark"><MoonStar size={21} strokeWidth={1.9} /></span>
+            <span><strong>قمر</strong><small>QAMAR</small></span>
+          </button>
+          <div className="qapp-topbar-actions">
+            <ProfileSwitcher
+              profiles={profiles}
+              activeProfile={activeProfile}
+              open={profileMenuOpen}
+              menuRef={profileMenuRef}
+              onToggle={() => setProfileMenuOpen((current) => !current)}
+              onSelect={selectProfile}
+              onManage={openProfilesManager}
+            />
+            <button className="qapp-icon-button" type="button" onClick={() => setTab('account')} aria-label="الحساب والإعدادات" title="الحساب والإعدادات"><Settings2 size={19} /></button>
+          </div>
+        </header>
+      )}
+
+      {loadError && profiles.length > 0 && <p className="form-error qapp-load-error" role="alert">{loadError}</p>}
+
+      <div className={`qapp-page${isFeed ? '' : ' is-scroll'}${tab === 'profile' ? ' is-profile' : ''}`}>
+        {isFeed && (
+          <VideoFeed
+            key={activeProfile.id}
+            profileId={activeProfile.id}
+            profileName={activeProfile.display_name}
+            mode={mode}
+            followingOnly={tab === 'following'}
+            onSwitchFeed={(following) => setTab(following ? 'following' : 'home')}
+            onEditPreferences={mode === 'adult' ? () => setTab('account') : undefined}
+            onNavigate={(nextTab) => setTab(nextTab)}
+          />
+        )}
+
+        {tab === 'upload' && (
+          <section className="app-subpage">
+            <button className="qback-button" type="button" onClick={() => setTab(mode === 'child' ? 'account' : 'home')}>
+              <ArrowRight size={16} /> رجوع
+            </button>
+            <div className="subpage-heading">
+              <span className="eyebrow"><Upload size={15} /> {mode === 'child' ? 'مساحة ولي الأمر' : 'مشاركة آمنة'}</span>
+              <h1>ارفع فيديو للمراجعة</h1>
+              <p>كل فيديو يظل خاصاً ولا يظهر في الموجز قبل موافقة الأدمن.</p>
+            </div>
+            <VideoUpload userId={session.user.id} />
+          </section>
+        )}
+
+        {tab === 'profile' && (
+          <PersonalProfile
+            userId={session.user.id}
+            profileId={activeProfile.id}
+            onNavigate={(nextTab) => setTab(nextTab)}
+            onOpenVideo={openVideoFromProfile}
+          />
+        )}
+
+        {tab === 'account' && (
+          <AccountSettings
+            userId={session.user.id}
+            accountName={accountName}
+            email={session.user.email}
+            phone={session.user.phone}
+            profile={activeProfile}
+            profiles={profiles}
+            activeProfileId={activeProfile.id}
+            profilesRequest={profilesRequest}
+            onSelectProfile={selectProfile}
+            onAddChild={() => setAddingChild(true)}
+            onUpload={() => setTab('upload')}
+            onSaveName={saveAccountName}
+            onProfileSaved={() => void loadProfiles(activeProfile.id)}
+            onSignOut={() => { if (supabase) void supabase.auth.signOut(); }}
+          />
+        )}
       </div>
-      <nav className="app-bottom-nav" aria-label="التنقل الرئيسي">
-        <NavButton active={tab === 'home'} label="الرئيسية" icon={<Home size={20} />} onClick={() => setTab('home')} />
-        <NavButton active={tab === 'following'} label="المتابَعون" icon={<UsersRound size={20} />} onClick={() => setTab('following')} />
-        <NavButton active={tab === 'upload'} label="رفع فيديو" icon={<Upload size={19} />} onClick={() => setTab('upload')} />
-        <NavButton active={tab === 'profile'} label="ملفي" icon={<CircleUserRound size={20} />} onClick={() => setTab('profile')} />
-        <NavButton active={tab === 'account'} label="حسابي" icon={<CircleUserRound size={20} />} onClick={() => setTab('account')} />
+
+      <nav className="qapp-nav" aria-label="التنقل الرئيسي">
+        <span className="qapp-nav-brand" aria-hidden="true"><MoonStar size={22} strokeWidth={1.9} /></span>
+        <NavButton
+          active={tab === 'home' || (mode === 'adult' && tab === 'following')}
+          label="الرئيسية"
+          icon={<Home size={23} />}
+          onClick={() => setTab('home')}
+        />
+        {mode === 'child' ? (
+          <NavButton active={tab === 'following'} label="المتابَعون" icon={<UsersRound size={23} />} onClick={() => setTab('following')} />
+        ) : (
+          <NavButton active={tab === 'upload'} label="رفع" icon={<PlusSquare size={23} />} onClick={() => setTab('upload')} />
+        )}
+        {mode === 'adult' && (
+          <NavButton active={tab === 'profile'} label="ملفي" icon={<CircleUserRound size={23} />} onClick={() => setTab('profile')} />
+        )}
+        <NavButton active={tab === 'account'} label="حسابي" icon={<Settings2 size={23} />} onClick={() => setTab('account')} />
       </nav>
     </main>
   );
 }
 
 function NavButton({ active, label, icon, onClick }: { active: boolean; label: string; icon: React.ReactNode; onClick: () => void }) {
-  return <button type="button" className={`app-nav-button${active ? ' active' : ''}`} onClick={onClick} aria-current={active ? 'page' : undefined}>{icon}<span>{label}</span></button>;
+  return (
+    <button type="button" className={`qapp-nav-button${active ? ' active' : ''}`} onClick={onClick} aria-current={active ? 'page' : undefined}>
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function ProfileSwitcher({
+  profiles, activeProfile, open, menuRef, onToggle, onSelect, onManage,
+}: {
+  profiles: AudienceProfile[];
+  activeProfile: AudienceProfile;
+  open: boolean;
+  menuRef: React.MutableRefObject<HTMLDivElement | null>;
+  onToggle: () => void;
+  onSelect: (id: string) => void;
+  onManage: () => void;
+}) {
+  return (
+    <div className="qprofile-switch" ref={menuRef}>
+      <button
+        className="qprofile-switch-button"
+        type="button"
+        onClick={onToggle}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`ملف المشاهدة الحالي: ${activeProfile.display_name}`}
+      >
+        <span className="qprofile-switch-avatar">{initial(activeProfile.display_name)}</span>
+        <span>{activeProfile.display_name}</span>
+        <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="qprofile-switch-menu" role="menu">
+          <h3>ملفات المشاهدة</h3>
+          {profiles.map((profile) => (
+            <button
+              key={profile.id}
+              type="button"
+              role="menuitem"
+              className={`qprofile-switch-item${profile.id === activeProfile.id ? ' is-active' : ''}`}
+              onClick={() => onSelect(profile.id)}
+            >
+              <span className="qprofile-switch-avatar">{initial(profile.display_name)}</span>
+              <span className="qprofile-switch-item-copy">
+                <strong>{profile.display_name}</strong>
+                <small>{profile.profile_type === 'child' ? 'طفل' : 'بالغ'} · {ageBandLabel(profile.age_band)}</small>
+              </span>
+              {profile.id === activeProfile.id && <Check size={15} />}
+            </button>
+          ))}
+          <button type="button" className="qprofile-switch-manage" onClick={onManage}>
+            <UsersRound size={13} /> إدارة الملفات
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function SetupRequired() {
@@ -162,4 +384,32 @@ function SetupRequired() {
       </div>
     </main>
   );
+}
+
+function initial(name: string) {
+  return name.trim().charAt(0) || 'ق';
+}
+
+function readStoredProfileId(userId: string): string | null {
+  try {
+    return localStorage.getItem(`${ACTIVE_PROFILE_KEY}:${userId}`);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredProfileId(userId: string, profileId: string) {
+  try {
+    localStorage.setItem(`${ACTIVE_PROFILE_KEY}:${userId}`, profileId);
+  } catch {
+    // Storage can be unavailable in private modes; the app still works.
+  }
+}
+
+function ageBandLabel(value: string) {
+  const labels: Record<string, string> = {
+    '3_5': '3–5 سنوات', '6_8': '6–8 سنوات', '9_12': '9–12 سنة',
+    '13_15': '13–15 سنة', '16_17': '16–17 سنة', '18_plus': '18 سنة فأكثر',
+  };
+  return labels[value] ?? 'غير محدد';
 }

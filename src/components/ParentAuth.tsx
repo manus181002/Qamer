@@ -22,7 +22,7 @@ export function ParentAuth() {
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: 'https://qamer.vercel.app/',
+        redirectTo: `${window.location.origin}/`,
         queryParams: { prompt: 'select_account' },
       },
     });
@@ -168,7 +168,7 @@ function GoogleMark() {
 function toArabicError(message: string) {
   const lower = message.toLowerCase();
   if (lower.includes('provider is not enabled') || lower.includes('unsupported provider')) return 'تسجيل Google غير مفعّل في إعدادات Supabase Auth بعد.';
-  if (lower.includes('redirect') || lower.includes('url not allowed')) return 'رابط العودة إلى qamer.vercel.app غير مسموح بعد. راجع إعدادات Redirect URLs في Supabase.';
+  if (lower.includes('redirect') || lower.includes('url not allowed')) return 'رابط العودة للتطبيق غير مسموح بعد. راجع إعدادات Redirect URLs في Supabase.';
   if (lower.includes('rate') || lower.includes('too many')) return 'حصلت محاولات كتير في وقت قصير. انتظر شوية وجرب تاني.';
   return 'تعذر إكمال تسجيل الدخول. راجع إعدادات Google وجرّب مرة أخرى.';
 }

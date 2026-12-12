@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bell, Bookmark, ChevronLeft, CircleUserRound, Crown, Film, LogOut,
-  ShieldCheck, SlidersHorizontal, UserRound,
+  Bell, Bookmark, Check, ChevronLeft, CircleUserRound, Crown, Film, LogOut,
+  ShieldCheck, SlidersHorizontal, Upload, UserPlus, UserRound, UsersRound,
 } from 'lucide-react';
 import { AudienceSettings } from './AudienceSettings';
 import { MyVideoLibrary } from './MyVideoLibrary';
 import { CreatorPublicSettings } from './CreatorPublicSettings';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
-type AccountSection = 'menu' | 'details' | 'creator' | 'audience' | 'videos' | 'notifications' | 'privacy' | 'vip';
+type AccountSection = 'menu' | 'details' | 'creator' | 'audience' | 'profiles' | 'videos' | 'notifications' | 'privacy' | 'vip';
 type NoticePreferences = { videoUpdates: boolean; productUpdates: boolean };
 
 type Props = {
@@ -17,12 +17,21 @@ type Props = {
   email: string | undefined;
   phone: string | undefined;
   profile: AudienceProfile;
+  profiles: AudienceProfile[];
+  activeProfileId: string;
+  profilesRequest: number;
+  onSelectProfile: (id: string) => void;
+  onAddChild: () => void;
+  onUpload: () => void;
   onSaveName: (name: string) => Promise<{ error: string }>;
   onProfileSaved: () => void;
   onSignOut: () => void;
 };
 
-export function AccountSettings({ userId, accountName, email, phone, profile, onSaveName, onProfileSaved, onSignOut }: Props) {
+export function AccountSettings({
+  userId, accountName, email, phone, profile, profiles, activeProfileId, profilesRequest,
+  onSelectProfile, onAddChild, onUpload, onSaveName, onProfileSaved, onSignOut,
+}: Props) {
   const [section, setSection] = useState<AccountSection>('menu');
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [name, setName] = useState(accountName);
@@ -30,12 +39,19 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<NoticePreferences>(() => readNoticePreferences(userId));
+  const handledProfilesRequest = useRef(profilesRequest);
   useEffect(() => {
     const frame = requestAnimationFrame(() => headingRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [section]);
   useEffect(() => setName(accountName), [accountName]);
   useEffect(() => setNotifications(readNoticePreferences(userId)), [userId]);
+  useEffect(() => {
+    if (profilesRequest !== handledProfilesRequest.current) {
+      handledProfilesRequest.current = profilesRequest;
+      setSection('profiles');
+    }
+  }, [profilesRequest]);
 
   function updateNotifications(next: NoticePreferences) {
     setNotifications(next);
@@ -59,7 +75,8 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
 
   const sectionTitles: Record<AccountSection, string> = {
     menu: 'حسابي', details: 'بيانات الحساب', creator: 'ملفي العام', audience: 'ملف المشاهدة',
-    videos: 'فيديوهاتي', notifications: 'التنبيهات', privacy: 'الخصوصية والأمان', vip: 'عضوية VIP',
+    profiles: 'ملفات المشاهدة', videos: 'فيديوهاتي', notifications: 'التنبيهات',
+    privacy: 'الخصوصية والأمان', vip: 'عضوية VIP',
   };
 
   return (
@@ -73,14 +90,29 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
           </div>
           <section className="account-identity-card">
             <span className="account-avatar"><CircleUserRound size={27} /></span>
-            <span className="account-identity-copy"><strong>{accountName || 'حساب قمر'}</strong><small>{profile.profile_type === 'child' ? 'ملف طفل بإشراف ولي الأمر' : 'ملف مشاهدة بالغ'} · {ageBandLabel(profile.age_band)}</small></span>
+            <span className="account-identity-copy">
+              <strong>{accountName || 'حساب قمر'}</strong>
+              <small>
+                {profile.profile_type === 'child' ? 'ملف طفل بإشراف ولي الأمر' : 'ملف مشاهدة بالغ'}
+                {' · '}{profile.display_name} · {ageBandLabel(profile.age_band)}
+              </small>
+            </span>
             <ShieldCheck size={19} className="account-identity-shield" aria-label="ملف خاص وآمن" />
           </section>
           <div className="account-menu-group" aria-label="إعدادات الحساب">
             <h2>إعدادات الحساب</h2>
+            <AccountMenuItem
+              icon={<UsersRound size={19} />}
+              title="ملفات المشاهدة"
+              detail={`${profiles.length === 1 ? 'ملف واحد' : `${profiles.length} ملفات`} · التبديل وإضافة طفل`}
+              onClick={() => setSection('profiles')}
+            />
             <AccountMenuItem icon={<UserRound size={19} />} title="بيانات الحساب" detail="اسم الحساب ومعلومات الدخول" onClick={() => setSection('details')} />
             <AccountMenuItem icon={<CircleUserRound size={19} />} title="الاسم والصورة العامة" detail="ما يظهر بجانب الفيديوهات المعتمدة" onClick={() => setSection('creator')} />
             <AccountMenuItem icon={<SlidersHorizontal size={19} />} title="ملف المشاهدة والفئات" detail={`${profile.display_name} · ${ageBandLabel(profile.age_band)}`} onClick={() => setSection('audience')} />
+            {profile.profile_type === 'child' && (
+              <AccountMenuItem icon={<Upload size={19} />} title="رفع فيديو (لولي الأمر)" detail="أضف فيديو لملف الطفل للمراجعة" onClick={onUpload} />
+            )}
             <AccountMenuItem icon={<Film size={19} />} title="فيديوهاتي" detail="الفيديوهات المنشورة وطلبات المراجعة" onClick={() => setSection('videos')} />
           </div>
           <div className="account-menu-group" aria-label="الإشعارات والخصوصية">
@@ -101,6 +133,56 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
             <span className="eyebrow"><CircleUserRound size={15} /> إعدادات قمر</span>
             <h1 id="account-page-title" ref={headingRef} tabIndex={-1}>{sectionTitles[section]}</h1>
           </div>
+
+          {section === 'profiles' && (
+            <>
+              <section className="account-card">
+                <div className="account-card-heading">
+                  <span className="account-card-icon"><UsersRound size={20} /></span>
+                  <div><h2>ملفات المشاهدة</h2><p>لكل ملف عمره وتفضيلاته وحد مشاهدة خاص. الملف النشط هو اللي بيتعرض دلوقتي.</p></div>
+                </div>
+                <div className="qprofiles-list">
+                  {profiles.map((item) => (
+                    <div className={`qprofile-row${item.id === activeProfileId ? ' is-active' : ''}`} key={item.id}>
+                      <span className="qprofile-row-avatar">{item.display_name.trim().charAt(0) || 'ق'}</span>
+                      <span className="qprofile-row-copy">
+                        <strong>{item.display_name}</strong>
+                        <small>{item.profile_type === 'child' ? 'طفل بإشراف ولي الأمر' : 'بالغ'} · {ageBandLabel(item.age_band)}</small>
+                      </span>
+                      {item.id === activeProfileId ? (
+                        <span className="qprofile-row-active"><Check size={12} /> نشط</span>
+                      ) : (
+                        <button className="qprofile-row-action" type="button" onClick={() => onSelectProfile(item.id)}>تبديل</button>
+                      )}
+                      <button
+                        className="qprofile-row-action primary"
+                        type="button"
+                        onClick={() => { onSelectProfile(item.id); setSection('audience'); }}
+                      >
+                        تعديل
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button className="qprofile-add-button" type="button" onClick={onAddChild}>
+                  <UserPlus size={16} /> إضافة ملف طفل جديد
+                </button>
+                <p className="account-private-note"><ShieldCheck size={16} /> ملفات الأطفال تُدار من حساب ولي الأمر فقط، ومحتواها بيتصفّى حسب العمر والتفضيلات.</p>
+              </section>
+
+              {profile.profile_type === 'child' && (
+                <section className="account-card">
+                  <div className="account-card-heading">
+                    <span className="account-card-icon"><Film size={20} /></span>
+                    <div><h2>رفع فيديو لولي الأمر</h2><p>أضف فيديو لملف الطفل من مساحة ولي الأمر. الفيديو يظل خاصاً لحين مراجعة الأدمن.</p></div>
+                  </div>
+                  <button className="secondary-auth-button account-save-button" type="button" onClick={onUpload}>
+                    <Film size={16} /> فتح صفحة الرفع
+                  </button>
+                </section>
+              )}
+            </>
+          )}
 
           {section === 'details' && (
             <>
@@ -158,7 +240,7 @@ export function AccountSettings({ userId, accountName, email, phone, profile, on
           {section === 'privacy' && (
             <section className="account-card app-data-card">
               <div className="account-card-heading"><span className="account-card-icon"><ShieldCheck size={20} /></span><div><h2>بيانات قمر والخصوصية</h2><p>ملخص لكيفية استخدام بيانات التطبيق.</p></div></div>
-              <ul><li>الموجز يعرض الفيديوهات التي اعتمدها الأدمن فقط.</li><li>اختيارات العمر واللغة تُستخدم لمطابقة المحتوى ولا تُنشر للآخرين.</li><li>لا نطلب تشخيصات طبية حساسة.</li><li>الفيديوهات المرفوعة تظل قيد المراجعة ولا يمكن للمشاهد تنزيلها من التطبيق.</li></ul>
+              <ul><li>الموجز يعرض الفيديوهات التي اعتمدها الأدمن فقط.</li><li>اختيارات العمر واللغة تُستخدم لمطابقة المحتوى ولا تُنشر للآخرين.</li><li>لا نطلب تشخيصات طبية حساسة.</li><li>الفيديوهات المرفوعة تظل قيد المراجعة ولا يمكن للمشاهد تنزيلها من التطبيق.</li><li>حد المشاهدة اليومي يُحسب من الخادم ولا يمكن تجاوزه بإعادة تحميل الصفحة.</li></ul>
               <p className="account-private-note"><ShieldCheck size={16} /> بيانات الطفل وملف المشاهدة خاصة بحساب ولي الأمر.</p>
             </section>
           )}
