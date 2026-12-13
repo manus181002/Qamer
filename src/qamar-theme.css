@@ -953,6 +953,25 @@
   font-weight: 800;
 }
 
+.submission-meta,
+.submission-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.submission-meta {
+  justify-content: space-between;
+  margin-top: 7px;
+}
+
+.submission-edit-form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+
 .qaction.is-liked {
   color: var(--qm-danger);
 }

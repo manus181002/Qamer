@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase';
 type Submission = {
   id: string;
   title: string;
+  description?: string;
+  storage_path: string;
   status: 'pending_review' | 'approved' | 'rejected' | 'suspended';
   submitted_at: string;
   rejection_note: string | null;
@@ -32,17 +34,65 @@ export function VideoUpload({ userId }: Props) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordedPreviewUrl, setRecordedPreviewUrl] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
     setLoading(true);
     const { data, error: queryError } = await supabase.from('video_submissions')
-      .select('id,title,status,submitted_at,rejection_note')
+      .select('id,title,description,storage_path,status,submitted_at,rejection_note')
       .eq('submitted_by', userId).order('submitted_at', { ascending: false }).limit(30);
     if (queryError) setError('تعذر تحميل سجل الرفع. تأكد من تطبيق تحديث قاعدة البيانات.');
     else setItems((data ?? []) as Submission[]);
     setLoading(false);
   }, [userId]);
+
+  function beginEdit(item: Submission) {
+    setEditingId(item.id);
+    setEditTitle(item.title);
+    setEditDescription(item.description ?? '');
+    setError('');
+    setMessage('');
+  }
+
+  async function saveEdit(item: Submission) {
+    if (!supabase) return;
+    const titleValue = editTitle.trim();
+    if (titleValue.length < 3 || titleValue.length > 120) { setError('عنوان الفيديو لازم يكون من 3 إلى 120 حرفاً.'); return; }
+    if (editDescription.trim().length > 1000) { setError('الوصف أطول من الحد المسموح.'); return; }
+    setActionBusyId(item.id);
+    setError('');
+    const { error: updateError } = await supabase.rpc('update_qamar_own_video_metadata', {
+      p_video_id: item.id,
+      p_title: titleValue,
+      p_description: editDescription.trim(),
+    });
+    setActionBusyId(null);
+    if (updateError) { setError('تعذر تعديل الفيديو. حدّث الصفحة وحاول مرة أخرى.'); return; }
+    setEditingId(null);
+    setMessage('تم تعديل الفيديو وإرساله لمراجعة الأدمن من جديد.');
+    await refresh();
+  }
+
+  async function deleteSubmission(item: Submission) {
+    if (!supabase || !window.confirm(`هل تريد حذف «${item.title}» نهائياً؟`)) return;
+    setActionBusyId(item.id);
+    setError('');
+    const { error: storageError } = await supabase.storage.from('qamar-videos').remove([item.storage_path]);
+    if (storageError) {
+      setActionBusyId(null);
+      setError('تعذر حذف ملف الفيديو من التخزين. لم يتم حذف السجل.');
+      return;
+    }
+    const { error: deleteError } = await supabase.rpc('delete_qamar_own_video', { p_video_id: item.id });
+    setActionBusyId(null);
+    if (deleteError) { setError('تم حذف الملف لكن تعذر إنهاء السجل. تواصل مع الإدارة إذا ظل ظاهراً.'); return; }
+    setMessage('تم حذف الفيديو نهائياً.');
+    await refresh();
+  }
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -226,7 +276,18 @@ export function VideoUpload({ userId }: Props) {
       <div className="submission-list">
         <div className="submission-list-heading"><h3>طلبات الرفع السابقة</h3><button className="refresh-button" type="button" onClick={() => void refresh()} disabled={loading} aria-label="تحديث قائمة الفيديوهات"><RefreshCw size={16} /></button></div>
         {loading ? <p className="empty-state">جارٍ تحميل الطلبات…</p> : items.length === 0 ? <p className="empty-state">لا توجد فيديوهات مرفوعة حتى الآن.</p> : (
-          <ul>{items.map((item) => <li className="submission-item" key={item.id}><div className="submission-title"><FileVideo2 size={17} /><span>{item.title}</span></div><span className={`review-status status-${item.status}`}><Clock3 size={14} />{statusLabel(item.status)}</span>{item.status === 'rejected' && item.rejection_note && <p className="rejection-note">ملاحظة المراجعة: {item.rejection_note}</p>}</li>)}</ul>
+          <ul>{items.map((item) => <li className="submission-item" key={item.id}>
+            {editingId === item.id ? <div className="submission-edit-form">
+              <input className="onboarding-input" value={editTitle} maxLength={120} onChange={(event) => setEditTitle(event.target.value)} aria-label="عنوان الفيديو المعدل" />
+              <textarea className="onboarding-input" value={editDescription} maxLength={1000} onChange={(event) => setEditDescription(event.target.value)} aria-label="وصف الفيديو المعدل" rows={2} />
+              <div className="submission-actions"><button type="button" className="primary-button" disabled={actionBusyId === item.id} onClick={() => void saveEdit(item)}>حفظ التعديل</button><button type="button" className="secondary-auth-button" disabled={actionBusyId === item.id} onClick={() => setEditingId(null)}>إلغاء</button></div>
+            </div> : <>
+              <div className="submission-title"><FileVideo2 size={17} /><span>{item.title}</span></div>
+              <div className="submission-meta"><span className={`review-status status-${item.status}`}><Clock3 size={14} />{statusLabel(item.status)}</span><div className="submission-actions"><button type="button" className="text-button" disabled={actionBusyId === item.id} onClick={() => beginEdit(item)}>تعديل</button><button type="button" className="reject-button" disabled={actionBusyId === item.id} onClick={() => void deleteSubmission(item)}>حذف</button></div></div>
+              {item.status === 'approved' && <small className="field-hint">أي تعديل سيعيد الفيديو إلى مراجعة الأدمن.</small>}
+              {item.status === 'rejected' && item.rejection_note && <p className="rejection-note">ملاحظة المراجعة: {item.rejection_note}</p>}
+            </>}
+          </li>)}</ul>
         )}
       </div>
     </section>
