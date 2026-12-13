@@ -11,6 +11,9 @@ type TeacherRow = {
   subjects: string[];
   languages: string[];
   is_available: boolean;
+  live_price_sar: number;
+  live_duration_minutes: number;
+  live_pricing_status: string;
 };
 type Teacher = TeacherRow & { avatarUrl: string | null };
 type LiveSessionRow = {
@@ -45,6 +48,10 @@ function requestError(code: string | undefined, message: string) {
   if (message.includes('parent_pin_not_set')) return 'مفيش رمز ولي أمر متسجل لملف الطفل ده. اطلب من ولي الأمر يضبط رمز PIN من إعدادات الملف.';
   if (message.includes('parent_pin_invalid')) return 'رمز ولي الأمر غلط. جرّب تاني.';
   if (message.includes('teacher_not_verified')) return 'المدرس ده لسه مش موثق من إدارة قمر.';
+  if (message.includes('teacher_pricing_not_approved')) return 'سعر المدرس قيد مراجعة الإدارة حالياً.';
+  if (message.includes('outside_teacher_availability')) return 'الموعد خارج جدول توفر المدرس. اختار موعداً آخر.';
+  if (message.includes('lesson_slot_taken')) return 'الموعد ده محجوز بالفعل. اختار موعداً آخر.';
+  if (message.includes('duration_not_allowed')) return 'مدة الجلسة غير متاحة لهذا المدرس.';
   if (message.includes('audience_profile_not_owned')) return 'الملف النشط مش ملف طفل تابع للحساب ده.';
   return 'تعذر إرسال طلب الجلسة. حاول مرة أخرى.';
 }
@@ -57,6 +64,8 @@ export function EducationSection({ profileId, profileName }: Props) {
   const [notice, setNotice] = useState('');
   const [requestFor, setRequestFor] = useState<Teacher | null>(null);
   const [subject, setSubject] = useState('');
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState('30');
   const [parentPin, setParentPin] = useState('');
   const [consent, setConsent] = useState(false);
   const [requestBusy, setRequestBusy] = useState(false);
@@ -82,8 +91,9 @@ export function EducationSection({ profileId, profileName }: Props) {
     if (!silent) { setLoading(true); setError(''); }
     const [teacherResult, sessionResult] = await Promise.all([
       client.from('qamar_teacher_profiles')
-        .select('user_id,display_name,bio,avatar_path,subjects,languages,is_available')
+        .select('user_id,display_name,bio,avatar_path,subjects,languages,is_available,live_price_sar,live_duration_minutes,live_pricing_status')
         .eq('is_verified', true)
+        .eq('live_pricing_status', 'approved')
         .order('is_available', { ascending: false })
         .order('display_name')
         .limit(60),
@@ -114,6 +124,8 @@ export function EducationSection({ profileId, profileName }: Props) {
     setRequestFor(teacher);
     setSubject('');
     setParentPin('');
+    setScheduledAt('');
+    setDurationMinutes(String(teacher.live_duration_minutes || 30));
     setConsent(false);
     setRequestErrorText('');
     setNotice('');
@@ -124,13 +136,16 @@ export function EducationSection({ profileId, profileName }: Props) {
     if (!requestFor || !supabase) return;
     if (!/^[0-9]{4,6}$/.test(parentPin)) { setRequestErrorText('اكتب رمز ولي الأمر من 4 إلى 6 أرقام.'); return; }
     if (!consent) { setRequestErrorText('لازم تأكيد موافقة ولي الأمر على الجلسة.'); return; }
+    if (!scheduledAt) { setRequestErrorText('اختار موعد الجلسة أولاً.'); return; }
     setRequestBusy(true);
     setRequestErrorText('');
-    const { error: rpcError } = await supabase.rpc('request_qamar_live_session', {
+    const { error: rpcError } = await supabase.rpc('request_qamar_scheduled_live_session', {
       p_teacher_id: requestFor.user_id,
       p_student_profile_id: profileId,
       p_subject: subject.trim(),
       p_parent_pin: parentPin,
+      p_scheduled_at: new Date(scheduledAt).toISOString(),
+      p_duration_minutes: Number(durationMinutes),
     });
     if (rpcError) {
       setRequestErrorText(requestError(rpcError.code, rpcError.message));
@@ -227,7 +242,7 @@ export function EducationSection({ profileId, profileName }: Props) {
                   </div>
                   <span className="qedu-verified"><ShieldCheck size={13} /> موثق</span>
                 </div>
-                {teacher.subjects.length > 0 && <div className="qedu-chips">{teacher.subjects.slice(0, 5).map((item) => <span key={item}>{item}</span>)}</div>}
+                <div className="qedu-chips"><span>{teacher.live_price_sar ? `${teacher.live_price_sar} ر.س` : 'مجانية'}</span><span>{teacher.live_duration_minutes} دقيقة</span>{teacher.subjects.slice(0, 4).map((item) => <span key={item}>{item}</span>)}</div>
                 {teacher.bio && <p className="qedu-teacher-bio">{teacher.bio}</p>}
                 <button type="button" className="qedu-request" onClick={() => openRequest(teacher)}>
                   <LockKeyhole size={16} /> اطلب درس مباشر بموافقة ولي الأمر
@@ -246,6 +261,11 @@ export function EducationSection({ profileId, profileName }: Props) {
             <p>الجلسة هتتعمل بعد ما ولي الأمر يدخل رمز PIN ويوافق. المدرس لازم يكون موثق من إدارة قمر.</p>
             <label className="field-label" htmlFor="qedu-subject">الموضوع أو المادة <span className="optional-tag">اختياري</span></label>
             <input id="qedu-subject" className="onboarding-input" maxLength={80} value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="مثلاً: مراجعة رياضيات" />
+            <label className="field-label" htmlFor="qedu-schedule">موعد الجلسة بتوقيت الرياض <span className="required-tag">مطلوب</span></label>
+            <input id="qedu-schedule" className="onboarding-input" type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
+            <p className="field-hint">لازم الموعد يكون داخل جدول توفر المدرس وألا يتعارض مع حجز آخر.</p>
+            <label className="field-label" htmlFor="qedu-duration">المدة</label>
+            <select id="qedu-duration" className="onboarding-input" value={durationMinutes} onChange={(event) => setDurationMinutes(event.target.value)}><option value={String(requestFor.live_duration_minutes || 30)}>{requestFor.live_duration_minutes || 30} دقيقة</option></select>
             <label className="field-label" htmlFor="qedu-pin">رمز ولي الأمر <span className="required-tag">مطلوب</span></label>
             <input
               id="qedu-pin"

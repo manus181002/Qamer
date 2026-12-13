@@ -12,7 +12,11 @@ type TeacherRow = {
   languages: string[];
   is_verified: boolean;
   is_available: boolean;
+  live_price_sar: number;
+  live_duration_minutes: number;
+  live_pricing_status: string;
 };
+type Availability = { id: string; weekday: number; starts_at: string; ends_at: string; timezone: string };
 type TeacherSession = {
   id: string;
   teacher_id: string;
@@ -62,6 +66,11 @@ export function TeacherSettings({ userId, defaultName }: Props) {
   const [sessionsError, setSessionsError] = useState('');
   const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
   const [activeRoom, setActiveRoom] = useState<LiveSessionInfo | null>(null);
+  const [livePrice, setLivePrice] = useState('0');
+  const [liveDuration, setLiveDuration] = useState('30');
+  const [availability, setAvailability] = useState<Availability[]>([]);
+  const [slot, setSlot] = useState({ weekday: '0', starts_at: '16:00', ends_at: '18:00' });
+  const [pricingBusy, setPricingBusy] = useState(false);
 
   const signAvatar = useCallback(async (path: string | null) => {
     if (!path || !supabase) return null;
@@ -80,13 +89,19 @@ export function TeacherSettings({ userId, defaultName }: Props) {
     setSessions((data ?? []) as TeacherSession[]);
   }, []);
 
+  const loadAvailability = useCallback(async () => {
+    if (!supabase || !userId) return;
+    const { data } = await supabase.rpc('get_qamar_teacher_availability', { p_teacher_id: userId });
+    setAvailability((data ?? []) as Availability[]);
+  }, [userId]);
+
   const load = useCallback(async () => {
     const client = supabase;
     if (!client) { setError('إعداد Supabase غير مكتمل.'); setLoading(false); return; }
     setLoading(true);
     setError('');
     const { data, error: loadError } = await client.from('qamar_teacher_profiles')
-      .select('user_id,display_name,bio,avatar_path,subjects,languages,is_verified,is_available')
+      .select('user_id,display_name,bio,avatar_path,subjects,languages,is_verified,is_available,live_price_sar,live_duration_minutes,live_pricing_status')
       .eq('user_id', userId)
       .maybeSingle();
     if (loadError) {
@@ -103,10 +118,13 @@ export function TeacherSettings({ userId, defaultName }: Props) {
       setLanguages(row.languages?.length ? row.languages : ['ar']);
       setAvatarPath(row.avatar_path);
       setAvatarUrl(await signAvatar(row.avatar_path));
+      setLivePrice(String(row.live_price_sar ?? 0));
+      setLiveDuration(String(row.live_duration_minutes ?? 30));
       await loadSessions(row.is_verified);
+      await loadAvailability();
     }
     setLoading(false);
-  }, [userId, signAvatar, loadSessions]);
+  }, [userId, signAvatar, loadSessions, loadAvailability]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -185,6 +203,31 @@ export function TeacherSettings({ userId, defaultName }: Props) {
     setNotice(next ? 'ظهرت للطلاب كمتاح للدروس.' : 'تم إخفاء توفّرك مؤقتاً.');
   }
 
+  async function submitPricing(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setPricingBusy(true); setError(''); setNotice('');
+    const { error: rpcError } = await supabase.rpc('submit_qamar_live_pricing', { p_price_sar: Number(livePrice), p_duration_minutes: Number(liveDuration) });
+    setPricingBusy(false);
+    if (rpcError) { setError('تعذر إرسال السعر للمراجعة. السعر من 0 إلى 2000 ر.س والمدة من الخيارات المتاحة.'); return; }
+    setNotice('تم إرسال السعر للمراجعة. لن يظهر للطلاب قبل اعتماد الإدارة.');
+    await load();
+  }
+
+  async function addSlot(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!supabase) return;
+    const { error: rpcError } = await supabase.rpc('add_qamar_teacher_availability', { p_weekday: Number(slot.weekday), p_starts_at: slot.starts_at, p_ends_at: slot.ends_at, p_timezone: 'Asia/Riyadh' });
+    if (rpcError) { setError(rpcError.message.includes('overlaps') ? 'الفترة تتداخل مع فترة أخرى.' : 'تعذر إضافة فترة التوفر.'); return; }
+    setNotice('تمت إضافة فترة التوفر.'); await loadAvailability();
+  }
+
+  async function removeSlot(id: string) {
+    if (!supabase) return;
+    const { error: rpcError } = await supabase.rpc('remove_qamar_teacher_availability', { p_id: id });
+    if (rpcError) { setError('تعذر حذف فترة التوفر.'); return; }
+    await loadAvailability();
+  }
+
   async function respond(session: TeacherSession, accept: boolean) {
     const client = supabase;
     if (!client) return;
@@ -244,6 +287,22 @@ export function TeacherSettings({ userId, defaultName }: Props) {
               )}
             </section>
           )}
+
+          {profile?.is_verified && <>
+            <form className="dashboard-panel course-form" onSubmit={(event) => void submitPricing(event)}>
+              <h3>سعر الجلسة المباشرة</h3>
+              <p className="field-hint">الحساب بالريال السعودي. أي تعديل يعود للمراجعة، ولا يظهر للطلاب إلا بعد الاعتماد.</p>
+              <div className="form-two"><label>السعر (ر.س)<input type="number" min="0" max="2000" step="0.01" value={livePrice} onChange={(event) => setLivePrice(event.target.value)} /></label><label>المدة<select value={liveDuration} onChange={(event) => setLiveDuration(event.target.value)}><option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="45">45 دقيقة</option><option value="60">60 دقيقة</option><option value="90">90 دقيقة</option><option value="120">120 دقيقة</option></select></label></div>
+              <small>الحالة الحالية: {profile.live_pricing_status === 'approved' ? 'معتمد' : profile.live_pricing_status === 'pending_review' ? 'قيد المراجعة' : 'غير معتمد'}</small>
+              <button className="primary-button" disabled={pricingBusy}>{pricingBusy ? 'بنرسل للمراجعة…' : 'إرسال السعر للمراجعة'}</button>
+            </form>
+            <section className="dashboard-panel course-form">
+              <h3>جدول التوفر الأسبوعي — توقيت الرياض</h3>
+              <form className="form-two" onSubmit={(event) => void addSlot(event)}><label>اليوم<select value={slot.weekday} onChange={(event) => setSlot({ ...slot, weekday: event.target.value })}>{['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((day, index) => <option value={index} key={day}>{day}</option>)}</select></label><label>من<input type="time" value={slot.starts_at} onChange={(event) => setSlot({ ...slot, starts_at: event.target.value })} /></label><label>إلى<input type="time" value={slot.ends_at} onChange={(event) => setSlot({ ...slot, ends_at: event.target.value })} /></label><button className="primary-button">إضافة فترة</button></form>
+              {availability.length > 0 && <div className="course-list">{availability.map(item => <div className="course-row" key={item.id}><span>{['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][item.weekday]} · {item.starts_at.slice(0, 5)} – {item.ends_at.slice(0, 5)}</span><button type="button" className="qteacher-decline" onClick={() => void removeSlot(item.id)}>حذف</button></div>)}</div>}
+              {availability.length === 0 && <p className="field-hint">أضف الفترات التي يمكن للطلاب الحجز داخلها.</p>}
+            </section>
+          </>}
 
           <form className="qteacher-form" onSubmit={(event) => void save(event)}>
             <div className="qteacher-avatar-row">

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { BookOpen, CircleAlert, Film, GraduationCap, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound, Video } from 'lucide-react';
+import { BookOpen, CircleAlert, DollarSign, Film, GraduationCap, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound, Video } from 'lucide-react';
 import { adminSupabase } from '../lib/adminSupabase';
 import { AdminCommentReview } from './AdminCommentReview';
 import { AdminChoiceManager } from './AdminChoiceManager';
@@ -9,8 +9,9 @@ import { AdminVideoLibrary } from './AdminVideoLibrary';
 import { PhoneAccessAdmin } from './PhoneAccessAdmin';
 import { AdminTeachers } from './AdminTeachers';
 import { AdminEducationReview } from './AdminEducationReview';
+import { AdminLivePricingReview } from './AdminLivePricingReview';
 
-type Panel = 'videos' | 'library' | 'teachers' | 'education' | 'phones' | 'choices' | 'comments';
+type Panel = 'videos' | 'library' | 'teachers' | 'education' | 'live-pricing' | 'phones' | 'choices' | 'comments';
 
 type AccountFormProps = {
   bootstrap: boolean;
@@ -197,6 +198,7 @@ export function AdminPortal() {
         <button className={panel === 'comments' ? 'active' : ''} type="button" onClick={() => setPanel('comments')}><MessageCircle size={16} />التعليقات</button>
         <button className={panel === 'teachers' ? 'active' : ''} type="button" onClick={() => setPanel('teachers')}><GraduationCap size={16} />المدرسون</button>
         <button className={panel === 'education' ? 'active' : ''} type="button" onClick={() => setPanel('education')}><BookOpen size={16} />مراجعة الحصص</button>
+        <button className={panel === 'live-pricing' ? 'active' : ''} type="button" onClick={() => setPanel('live-pricing')}><DollarSign size={16} />أسعار الجلسات</button>
         <button className={panel === 'phones' ? 'active' : ''} type="button" onClick={() => setPanel('phones')}><MessageCircle size={16} />طلبات الهاتف</button>
         <button className={panel === 'choices' ? 'active' : ''} type="button" onClick={() => setPanel('choices')}><ListChecks size={16} />اختيارات التسجيل</button>
       </nav>
@@ -205,6 +207,7 @@ export function AdminPortal() {
       {panel === 'comments' && <AdminCommentReview />}
       {panel === 'teachers' && <AdminTeachers />}
       {panel === 'education' && <AdminEducationReview />}
+      {panel === 'live-pricing' && <AdminLivePricingReview />}
       {panel === 'phones' && <PhoneAccessAdmin />}
       {panel === 'choices' && <AdminChoiceManager />}
       <footer className="footer-note"><ShieldCheck size={16} /><span>لا تُمنح الصلاحيات من المتصفح. كل إجراء إداري يتحقق من عضوية الأدمن في Supabase.</span></footer>
