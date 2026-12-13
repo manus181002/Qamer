@@ -10,6 +10,9 @@ type TeacherRow = {
   avatar_path: string | null;
   subjects: string[];
   languages: string[];
+  experience_years: number;
+  teaching_method: string | null;
+  certifications: string | null;
   is_verified: boolean;
   is_available: boolean;
   live_price_sar: number;
@@ -59,6 +62,9 @@ export function TeacherSettings({ userId, defaultName }: Props) {
   const [bio, setBio] = useState('');
   const [subjects, setSubjects] = useState('');
   const [languages, setLanguages] = useState<string[]>(['ar']);
+  const [experienceYears, setExperienceYears] = useState('0');
+  const [teachingMethod, setTeachingMethod] = useState('');
+  const [certifications, setCertifications] = useState('');
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
@@ -101,7 +107,7 @@ export function TeacherSettings({ userId, defaultName }: Props) {
     setLoading(true);
     setError('');
     const { data, error: loadError } = await client.from('qamar_teacher_profiles')
-      .select('user_id,display_name,bio,avatar_path,subjects,languages,is_verified,is_available,live_price_sar,live_duration_minutes,live_pricing_status')
+      .select('user_id,display_name,bio,avatar_path,subjects,languages,experience_years,teaching_method,certifications,is_verified,is_available,live_price_sar,live_duration_minutes,live_pricing_status')
       .eq('user_id', userId)
       .maybeSingle();
     if (loadError) {
@@ -116,6 +122,9 @@ export function TeacherSettings({ userId, defaultName }: Props) {
       setBio(row.bio ?? '');
       setSubjects((row.subjects ?? []).join('، '));
       setLanguages(row.languages?.length ? row.languages : ['ar']);
+      setExperienceYears(String(row.experience_years ?? 0));
+      setTeachingMethod(row.teaching_method ?? '');
+      setCertifications(row.certifications ?? '');
       setAvatarPath(row.avatar_path);
       setAvatarUrl(await signAvatar(row.avatar_path));
       setLivePrice(String(row.live_price_sar ?? 0));
@@ -169,10 +178,12 @@ export function TeacherSettings({ userId, defaultName }: Props) {
     const cleanName = displayName.trim();
     if (cleanName.length < 2 || cleanName.length > 60) { setError('اكتب اسم المدرس من حرفين إلى 60 حرفاً.'); return; }
     const subjectList = subjects.split(/[،,\n]/).map((item) => item.trim()).filter(Boolean).slice(0, 10);
+    const years = Number(experienceYears);
+    if (!Number.isInteger(years) || years < 0 || years > 60) { setError('سنوات الخبرة يجب أن تكون بين 0 و60 سنة.'); return; }
     setSaving(true);
     setError('');
     setNotice('');
-    const payload = { display_name: cleanName, bio: bio.trim() || null, subjects: subjectList, languages, avatar_path: avatarPath };
+    const payload = { display_name: cleanName, bio: bio.trim() || null, subjects: subjectList, languages, avatar_path: avatarPath, experience_years: years, teaching_method: teachingMethod.trim() || null, certifications: certifications.trim() || null };
     if (profile) {
       const { error: updateError } = await client.from('qamar_teacher_profiles').update(payload).eq('user_id', userId);
       if (updateError) {
@@ -321,6 +332,17 @@ export function TeacherSettings({ userId, defaultName }: Props) {
             <input id="teacher-subjects" className="onboarding-input" value={subjects} onChange={(event) => setSubjects(event.target.value)} placeholder="رياضيات، علوم، قرآن — افصل بينهم بفاصلة" />
             <label className="field-label" htmlFor="teacher-bio">نبذة للطلاب</label>
             <textarea id="teacher-bio" className="onboarding-input creator-bio-input" maxLength={500} value={bio} onChange={(event) => setBio(event.target.value)} placeholder="خبرتك، طريقة الشرح، والفئة العمرية اللي بتحب تدرّسها." />
+            <div className="form-two">
+              <label className="field-label" htmlFor="teacher-experience">سنوات الخبرة
+                <input id="teacher-experience" className="onboarding-input" type="number" min="0" max="60" value={experienceYears} onChange={(event) => setExperienceYears(event.target.value)} />
+              </label>
+              <label className="field-label" htmlFor="teacher-certifications">المؤهلات والشهادات
+                <input id="teacher-certifications" className="onboarding-input" maxLength={500} value={certifications} onChange={(event) => setCertifications(event.target.value)} placeholder="مثلاً: بكالوريوس تربية" />
+              </label>
+            </div>
+            <label className="field-label" htmlFor="teacher-method">طريقة التدريس
+              <textarea id="teacher-method" className="onboarding-input creator-bio-input" maxLength={500} value={teachingMethod} onChange={(event) => setTeachingMethod(event.target.value)} placeholder="كيف تشرح للطلاب وما الذي يميز حصصك؟" />
+            </label>
             <span className="field-label">لغات الشرح</span>
             <div className="chip-row">
               {([['ar', 'العربية'], ['en', 'English'], ['zh', '中文'], ['tr', 'Türkçe']] as const).map(([value, label]) => (

@@ -44,7 +44,7 @@ type WatchStatus = {
   remaining_seconds: number | null;
 };
 type WatchRow = WatchStatus;
-type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
+type AppTab = 'home' | 'following' | 'education' | 'upload' | 'profile' | 'account';
 type Mode = 'adult' | 'child';
 type Props = {
   userId: string;

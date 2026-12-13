@@ -943,6 +943,16 @@
   white-space: nowrap;
 }
 
+.qcard-actions .qaction[aria-label^='التعليقات'] {
+  color: #d9b25c;
+  opacity: 1;
+  visibility: visible;
+}
+
+.qcard-actions .qaction[aria-label^='التعليقات'] span {
+  font-weight: 800;
+}
+
 .qaction.is-liked {
   color: var(--qm-danger);
 }
@@ -2833,6 +2843,104 @@
   color: #8a6a10;
   font-size: 12px;
   font-weight: 700;
+}
+
+.qt-teacher-card,
+.qt-paid-lessons {
+  width: min(100% - 28px, 620px);
+  margin: 14px auto 0;
+  padding: 14px;
+  color: #26324c;
+  background: linear-gradient(135deg, #f8f4ff, #fffaf0);
+  border: 1px solid #e7ddf6;
+  border-radius: 18px;
+  text-align: right;
+}
+
+.qt-teacher-title,
+.qt-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #6843a8;
+}
+
+.qt-teacher-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.qt-teacher-facts span,
+.qt-course-card > span,
+.qt-course-card > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #66718a;
+  font-size: 11px;
+}
+
+.qt-teacher-card p,
+.qt-teacher-card small,
+.qt-course-card p {
+  display: block;
+  margin: 9px 0 0;
+  color: #5c6780;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.qt-teacher-book {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  color: #fff;
+  background: #6843a8;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.qt-section-heading {
+  justify-content: space-between;
+  color: #26324c;
+}
+
+.qt-section-heading h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.qt-course-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.qt-course-card {
+  padding: 10px;
+  background: #ffffffb8;
+  border: 1px solid #eee5d5;
+  border-radius: 12px;
+}
+
+.qt-course-card strong,
+.qt-course-card > span,
+.qt-course-card > small {
+  display: block;
+}
+
+.qt-course-card > small {
+  margin-top: 7px;
+  color: #8a6a10;
+  font-weight: 800;
 }
 
 .qt-profile-tabs {

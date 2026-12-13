@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, CircleUserRound, Grid3X3, Heart, Play, Share2, UserCheck, UserPlus } from 'lucide-react';
+import { ArrowRight, BadgeCheck, BookOpen, CircleUserRound, Clock3, Grid3X3, Heart, Play, Share2, UserCheck, UserPlus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { PersonalProfile } from './PersonalProfile';
 
@@ -17,7 +17,22 @@ type CreatorProfileRow = {
   likes_count: number;
   viewer_follows_creator: boolean;
 };
-type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
+type TeacherPublicRow = {
+  user_id: string;
+  display_name: string;
+  bio: string | null;
+  subjects: string[];
+  school_grades: string[];
+  experience_years: number;
+  teaching_method: string | null;
+  certifications: string | null;
+  is_available: boolean;
+  live_price_sar: number;
+  live_duration_minutes: number;
+  live_pricing_status: string;
+};
+type TeacherCourse = { id: string; title: string; description: string | null; school_grade: string; subject: string; price_sar: number; duration_minutes: number };
+type AppTab = 'home' | 'following' | 'education' | 'upload' | 'profile' | 'account';
 type Props = {
   creatorId: string;
   profileId: string;
@@ -45,6 +60,8 @@ export function CreatorProfile({ creatorId, profileId, onClose, onOpenVideo, onN
   const [followBusy, setFollowBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [teacher, setTeacher] = useState<TeacherPublicRow | null>(null);
+  const [courses, setCourses] = useState<TeacherCourse[]>([]);
 
   const signVideos = useCallback(async (rows: CreatorVideoRow[]) => {
     const client = supabase;
@@ -62,6 +79,8 @@ export function CreatorProfile({ creatorId, profileId, onClose, onOpenVideo, onN
     setProfile(null);
     setVideos([]);
     setLikedVideos([]);
+    setTeacher(null);
+    setCourses([]);
     setTab('videos');
     void (async () => {
       const client = supabase;
@@ -84,6 +103,16 @@ export function CreatorProfile({ creatorId, profileId, onClose, onOpenVideo, onN
       const row = ((profileData ?? []) as CreatorProfileRow[])[0] ?? null;
       if (!active) return;
       setProfile(row);
+      const { data: teacherData } = await client.from('qamar_teacher_profiles')
+        .select('user_id,display_name,bio,subjects,school_grades,experience_years,teaching_method,certifications,is_available,live_price_sar,live_duration_minutes,live_pricing_status')
+        .eq('user_id', creatorId).eq('is_verified', true).maybeSingle();
+      if (teacherData && active) {
+        setTeacher(teacherData as TeacherPublicRow);
+        const { data: courseData } = await client.from('qamar_teacher_courses')
+          .select('id,title,description,school_grade,subject,price_sar,duration_minutes')
+          .eq('teacher_id', creatorId).eq('status', 'approved').order('created_at', { ascending: false }).limit(12);
+        if (active) setCourses((courseData ?? []) as TeacherCourse[]);
+      }
       if (row?.avatar_path) {
         const { data: signed } = await client.storage.from('qamar-creator-avatars').createSignedUrl(row.avatar_path, 3600);
         if (active) setAvatarUrl(signed?.signedUrl ?? null);
@@ -242,8 +271,39 @@ export function CreatorProfile({ creatorId, profileId, onClose, onOpenVideo, onN
                       {followBusy ? 'جارٍ التحديث…' : profile.viewer_follows_creator ? 'متابَع' : 'متابعة'}
                     </button>
                     {profile.bio && <p className="qt-profile-bio">{profile.bio}</p>}
+                    {teacher && (
+                      <section className="qt-teacher-card" aria-label="بيانات المدرس">
+                        <div className="qt-teacher-title"><BadgeCheck size={18} /> <strong>مدرس موثق من إدارة قمر</strong></div>
+                        <div className="qt-teacher-facts">
+                          <span><BookOpen size={15} /> {teacher.subjects.length ? teacher.subjects.join('، ') : 'مواد تعليمية متنوعة'}</span>
+                          <span><Clock3 size={15} /> {teacher.experience_years ? `${teacher.experience_years} سنة خبرة` : 'الخبرة قيد التحديث'}</span>
+                          {teacher.school_grades.length > 0 && <span>الفصول: {teacher.school_grades.join('، ')}</span>}
+                        </div>
+                        {teacher.teaching_method && <p>{teacher.teaching_method}</p>}
+                        {teacher.certifications && <small>المؤهلات: {teacher.certifications}</small>}
+                        {teacher.live_pricing_status === 'approved' && (
+                          <button type="button" className="qt-teacher-book" onClick={() => { onClose(); onNavigate('education'); }}>
+                            احجز حصة مباشرة · {teacher.live_price_sar ? `${teacher.live_price_sar} ر.س` : 'مجانية'} · {teacher.live_duration_minutes} دقيقة
+                          </button>
+                        )}
+                      </section>
+                    )}
                     {notice && <p className="qt-profile-notice" role="status">{notice}</p>}
                   </div>
+
+                  {teacher && courses.length > 0 && (
+                    <section className="qt-paid-lessons" aria-label="الحصص المدفوعة المعتمدة">
+                      <div className="qt-section-heading"><h3><BookOpen size={18} /> حصص مسجلة معتمدة</h3><span>{courses.length}</span></div>
+                      <div className="qt-course-list">
+                        {courses.map((course) => <article className="qt-course-card" key={course.id}>
+                          <strong>{course.title}</strong>
+                          <span>{course.subject} · {course.school_grade}</span>
+                          {course.description && <p>{course.description}</p>}
+                          <small>{course.price_sar ? `${course.price_sar} ر.س` : 'مجانية'} · {course.duration_minutes} دقيقة · متاحة بعد اعتماد الإدارة</small>
+                        </article>)}
+                      </div>
+                    </section>
+                  )}
 
                   <nav className="qt-profile-tabs" aria-label="أقسام الملف">
                     <button type="button" className={tab === 'videos' ? 'active' : ''} onClick={() => { setTab('videos'); setNotice(''); }}>

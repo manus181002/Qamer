@@ -223,7 +223,7 @@ export default function App() {
     if (target) {
       setActiveProfileId(target.id);
       setProfileMenuOpen(false);
-      setTab('account');
+      setTab('parent-dashboard');
     }
     setParentGateOpen(false);
     setParentGateTarget(null);
@@ -273,10 +273,9 @@ export default function App() {
       setParentGateError('كلمة المرور مش صح. جرّب تاني.');
       return;
     }
-    setParentGateMode('set-pin');
-    setParentPin('');
-    setParentPinConfirm('');
-    setParentGateError('');
+    // The account password is already a valid parent credential. Do not force
+    // a new PIN and do not block access to the parent dashboard.
+    completeParentAccess();
   }
 
   async function saveParentPin(event: React.FormEvent<HTMLFormElement>) {
