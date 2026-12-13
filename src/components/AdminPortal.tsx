@@ -11,8 +11,10 @@ import { AdminTeachers } from './AdminTeachers';
 import { AdminEducationReview } from './AdminEducationReview';
 import { AdminLivePricingReview } from './AdminLivePricingReview';
 import { AdminNotificationComposer } from './AdminNotificationComposer';
+import { AdminOverview } from './AdminOverview';
+import { AdminAccounts } from './AdminAccounts';
 
-type Panel = 'videos' | 'library' | 'teachers' | 'education' | 'live-pricing' | 'notifications' | 'phones' | 'choices' | 'comments';
+type Panel = 'overview' | 'accounts' | 'videos' | 'library' | 'teachers' | 'education' | 'live-pricing' | 'notifications' | 'phones' | 'choices' | 'comments';
 
 type AccountFormProps = {
   bootstrap: boolean;
@@ -24,7 +26,7 @@ export function AdminPortal() {
   const [loading, setLoading] = useState(Boolean(adminSupabase));
   const [authorized, setAuthorized] = useState(false);
   const [authorizationChecked, setAuthorizationChecked] = useState(false);
-  const [panel, setPanel] = useState<Panel>('videos');
+  const [panel, setPanel] = useState<Panel>('overview');
   const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
@@ -194,6 +196,8 @@ export function AdminPortal() {
         <a className="secondary-auth-button admin-create-link" href="/admin/create-account"><UsersRound size={16} />إنشاء حساب أدمن</a>
       </section>
       <nav className="admin-portal-tabs" aria-label="أقسام لوحة الإدارة">
+        <button className={panel === 'overview' ? 'active' : ''} type="button" onClick={() => setPanel('overview')}><ShieldCheck size={16} />نظرة عامة</button>
+        <button className={panel === 'accounts' ? 'active' : ''} type="button" onClick={() => setPanel('accounts')}><UsersRound size={16} />الحسابات</button>
         <button className={panel === 'videos' ? 'active' : ''} type="button" onClick={() => setPanel('videos')}><Film size={16} />مراجعة الفيديوهات</button>
         <button className={panel === 'library' ? 'active' : ''} type="button" onClick={() => setPanel('library')}><Video size={16} />كل الفيديوهات</button>
         <button className={panel === 'comments' ? 'active' : ''} type="button" onClick={() => setPanel('comments')}><MessageCircle size={16} />التعليقات</button>
@@ -204,6 +208,8 @@ export function AdminPortal() {
         <button className={panel === 'phones' ? 'active' : ''} type="button" onClick={() => setPanel('phones')}><MessageCircle size={16} />طلبات الهاتف</button>
         <button className={panel === 'choices' ? 'active' : ''} type="button" onClick={() => setPanel('choices')}><ListChecks size={16} />اختيارات التسجيل</button>
       </nav>
+      {panel === 'overview' && <AdminOverview onOpenPanel={(next) => setPanel(next as Panel)} />}
+      {panel === 'accounts' && <AdminAccounts />}
       {panel === 'videos' && <AdminReview />}
       {panel === 'library' && <AdminVideoLibrary />}
       {panel === 'comments' && <AdminCommentReview />}
