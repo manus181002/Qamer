@@ -217,14 +217,16 @@ export default function App() {
     openParentGate(profiles.find((profile) => profile.profile_type === 'adult')?.id ?? null);
   }
 
-  function completeParentAccess() {
+  async function completeParentAccess() {
     const target = profiles.find((profile) => profile.id === parentGateTarget)
       ?? profiles.find((profile) => profile.profile_type === 'adult');
     if (target) {
       setActiveProfileId(target.id);
       setProfileMenuOpen(false);
-      setTab('parent-dashboard');
     }
+    // Refresh profiles before switching screens because auth state updates asynchronously.
+    await loadProfiles(target?.id ?? null);
+    setTab('parent-dashboard');
     setParentGateOpen(false);
     setParentGateTarget(null);
     setParentGateMode('pin');
@@ -252,7 +254,7 @@ export default function App() {
       setParentGateError('الرمز مش صح. جرّب تاني، أو اختار «أول مرة / نسيت الرمز».');
       return;
     }
-    completeParentAccess();
+    await completeParentAccess();
   }
 
   async function verifyParentPassword(event: React.FormEvent<HTMLFormElement>) {
@@ -275,7 +277,7 @@ export default function App() {
     }
     // The account password is already a valid parent credential. Do not force
     // a new PIN and do not block access to the parent dashboard.
-    completeParentAccess();
+    await completeParentAccess();
   }
 
   async function saveParentPin(event: React.FormEvent<HTMLFormElement>) {
@@ -300,7 +302,7 @@ export default function App() {
       setParentGateError('تعذر حفظ الرمز. حاول مرة أخرى.');
       return;
     }
-    completeParentAccess();
+    await completeParentAccess();
   }
 
   function openProfilesManager() {

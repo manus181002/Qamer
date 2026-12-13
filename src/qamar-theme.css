@@ -3803,4 +3803,96 @@ html[data-theme='dark'] .theme-choice.is-active { color: #ffe8b0; background: #4
 @keyframes childMagicRotate { to { transform: rotate(360deg); } }
 @keyframes childMagicTwinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .child-magic-card::before, .child-magic-orb, .child-magic-stars i { animation: none; } }
+
+/* Profile and parent dashboard visual alignment */
+.qf-self-profile,
+.qf-self-topbar,
+.qf-self-main,
+.qf-self-playlists,
+.qf-self-grid { color: #17213f; background: #f8f9fc; }
+.qf-self-topbar { border-bottom: 1px solid #e5e9f1; }
+.qf-self-top-actions button,
+.qf-self-back { color: #4f5d78; background: transparent; }
+.qf-self-avatar-edit { color: #17213f; background: #f1c76f; border-color: #f8f9fc; box-shadow: 0 4px 12px #17254d22; }
+.qf-self-identity h1,
+.qf-self-stats strong,
+.qf-self-bio { color: #17213f; }
+.qf-self-handle,
+.qf-self-stats span,
+.qf-self-bio span,
+.qf-self-playlist-row button small,
+.qf-self-private-note { color: #71809b; }
+.qf-self-stats > div + div { border-color: #dfe5ef; }
+.qf-self-edit-button,
+.qf-self-count-button,
+.qf-self-playlist-row button,
+.qf-self-playlists-heading > button,
+.qf-self-list-tools button,
+.qf-self-create-form .qf-self-cancel-create { color: #34415e; background: #eef2f8; border: 1px solid #e0e6f0; }
+.qf-self-edit-button:hover,
+.qf-self-count-button:hover,
+.qf-self-playlist-row button:hover { background: #e6ecf5; }
+.qf-self-playlist-row button.active { color: #21365e; background: #fff5da; border-color: #e3bd63; box-shadow: inset 0 0 0 1px #e3bd6338; }
+.qf-self-playlists-heading > div { color: #263653; }
+.qf-self-create-form input { color: #17213f; background: #fff; border-color: #dce3ee; }
+.qf-self-create-form button { color: #17213f; background: #f1c76f; }
+.qf-self-tabs { border-color: #e0e6ef; }
+.qf-self-tabs button { color: #8894aa; background: transparent; }
+.qf-self-tabs button.active { color: #274a79; }
+.qf-self-tabs button.active::after { background: #d5a942; }
+.qf-self-notice { color: #41516f; background: #eef3fa; border: 1px solid #dde6f2; }
+.qf-profile-error { color: #9a3f4b; background: #fff1f2; }
+.qf-profile-empty { color: #78859c; }
+.dashboard-hero { color: #17213f; background: linear-gradient(135deg, #eef3fb, #fff8e8); border-color: #dfe6f1; }
+.dashboard-hero p,
+.dashboard-panel > p,
+.dashboard-panel label,
+.dashboard-cards small { color: #687792; }
+.dashboard-cards article,
+.dashboard-panel { border-color: #e1e7f0; box-shadow: 0 8px 24px #17254d0b; }
+.dashboard-cards svg { color: #5375a5; }
+.dashboard-panel input,
+.dashboard-panel textarea { color: #17213f; background: #fbfcfe; border-color: #dce3ee; }
+
+html[data-theme='dark'] .qf-self-profile,
+html[data-theme='dark'] .qf-self-topbar,
+html[data-theme='dark'] .qf-self-main,
+html[data-theme='dark'] .qf-self-playlists,
+html[data-theme='dark'] .qf-self-grid { color: #edf2ff; background: #0b1224; }
+html[data-theme='dark'] .qf-self-topbar { border-color: #ffffff14; }
+html[data-theme='dark'] .qf-self-top-actions button,
+html[data-theme='dark'] .qf-self-back { color: #dce5f8; }
+html[data-theme='dark'] .qf-self-avatar-edit { color: #17213f; background: #f1c76f; border-color: #0b1224; }
+html[data-theme='dark'] .qf-self-identity h1,
+html[data-theme='dark'] .qf-self-stats strong,
+html[data-theme='dark'] .qf-self-bio,
+html[data-theme='dark'] .qf-self-playlists-heading > div { color: #f7f9ff; }
+html[data-theme='dark'] .qf-self-handle,
+html[data-theme='dark'] .qf-self-stats span,
+html[data-theme='dark'] .qf-self-bio span,
+html[data-theme='dark'] .qf-self-playlist-row button small,
+html[data-theme='dark'] .qf-self-private-note { color: #aab8d3; }
+html[data-theme='dark'] .qf-self-stats > div + div,
+html[data-theme='dark'] .qf-self-tabs { border-color: #ffffff18; }
+html[data-theme='dark'] .qf-self-edit-button,
+html[data-theme='dark'] .qf-self-count-button,
+html[data-theme='dark'] .qf-self-playlist-row button,
+html[data-theme='dark'] .qf-self-playlists-heading > button,
+html[data-theme='dark'] .qf-self-list-tools button,
+html[data-theme='dark'] .qf-self-create-form .qf-self-cancel-create { color: #dce5f8; background: #182542; border-color: #ffffff18; }
+html[data-theme='dark'] .qf-self-playlist-row button.active { color: #ffe8b0; background: #40331b; border-color: #d9b25c; }
+html[data-theme='dark'] .qf-self-create-form input,
+html[data-theme='dark'] .dashboard-panel input,
+html[data-theme='dark'] .dashboard-panel textarea { color: #edf2ff; background: #0d172d; border-color: #ffffff24; }
+html[data-theme='dark'] .qf-self-create-form button { color: #17213f; background: #f1c76f; }
+html[data-theme='dark'] .qf-self-tabs button { color: #8f9db8; }
+html[data-theme='dark'] .qf-self-tabs button.active { color: #f1c76f; }
+html[data-theme='dark'] .qf-self-notice { color: #dce5f8; background: #182542; border-color: #ffffff18; }
+html[data-theme='dark'] .dashboard-hero { color: #f7f9ff; background: linear-gradient(135deg, #182542, #40331b); border-color: #ffffff18; }
+html[data-theme='dark'] .dashboard-hero p,
+html[data-theme='dark'] .dashboard-panel > p,
+html[data-theme='dark'] .dashboard-panel label,
+html[data-theme='dark'] .dashboard-cards small { color: #aab8d3; }
+html[data-theme='dark'] .dashboard-cards article,
+html[data-theme='dark'] .dashboard-panel { color: #edf2ff; background: #121d36; border-color: #ffffff18; }
 .qapp-exit-hint { position: fixed; right: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 300; padding: 11px 17px; color: #fff; background: #101a32ed; border: 1px solid #f1c76f55; border-radius: 999px; box-shadow: 0 12px 30px #0005; font-size: 11px; font-weight: 800; transform: translateX(50%); animation: qmToastIn .2s ease both; }
