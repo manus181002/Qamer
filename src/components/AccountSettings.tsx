@@ -102,8 +102,7 @@ export function AccountSettings({
 
   function updateTheme(next: ThemeMode) {
     setTheme(next);
-    if (next === 'system') localStorage.removeItem('qamar-theme');
-    else localStorage.setItem('qamar-theme', next);
+    localStorage.setItem('qamar-theme', next);
     const resolved = next === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : next;
     document.documentElement.dataset.theme = resolved;
     window.dispatchEvent(new CustomEvent('qamar-theme-change', { detail: resolved }));
@@ -402,9 +401,9 @@ function readNoticePreferences(userId: string): NoticePreferences {
 function readTheme(): ThemeMode {
   try {
     const saved = localStorage.getItem('qamar-theme');
-    return saved === 'light' || saved === 'dark' ? saved : 'system';
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark';
   } catch {
-    return 'system';
+    return 'dark';
   }
 }
 

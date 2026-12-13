@@ -54,12 +54,22 @@ export default function App() {
   const [exitHint, setExitHint] = useState('');
 
   useEffect(() => {
-    const saved = localStorage.getItem('qamar-theme');
-    const preferred = saved === 'light' || saved === 'dark' ? saved : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    document.documentElement.dataset.theme = preferred;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const resolveTheme = () => {
+      const saved = localStorage.getItem('qamar-theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+      if (saved === 'system') return media.matches ? 'dark' : 'light';
+      return 'dark';
+    };
+    document.documentElement.dataset.theme = resolveTheme();
     const onThemeChange = (event: Event) => { const value = (event as CustomEvent<'light' | 'dark'>).detail; document.documentElement.dataset.theme = value; };
+    const onSystemThemeChange = () => { if (localStorage.getItem('qamar-theme') === 'system') document.documentElement.dataset.theme = media.matches ? 'dark' : 'light'; };
     window.addEventListener('qamar-theme-change', onThemeChange);
-    return () => window.removeEventListener('qamar-theme-change', onThemeChange);
+    media.addEventListener('change', onSystemThemeChange);
+    return () => {
+      window.removeEventListener('qamar-theme-change', onThemeChange);
+      media.removeEventListener('change', onSystemThemeChange);
+    };
   }, []);
 
   useEffect(() => {

@@ -6,6 +6,15 @@ import InstallPrompt from './components/InstallPrompt';
 import './styles.css';
 import './qamar-theme.css';
 
+let savedTheme: string | null = null;
+try { savedTheme = localStorage.getItem('qamar-theme'); } catch { /* Use the dark default when storage is unavailable. */ }
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+document.documentElement.dataset.theme = savedTheme === 'light' || savedTheme === 'dark'
+  ? savedTheme
+  : savedTheme === 'system'
+    ? (prefersDark ? 'dark' : 'light')
+    : 'dark';
+
 function AppRouter() {
   const path = window.location.pathname;
   const isAdminRoute = path === '/admin' || path.startsWith('/admin/');
