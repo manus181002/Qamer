@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { CreatorProfile } from './CreatorProfile';
+import { NotificationCenter } from './NotificationCenter';
 
 type FeedRow = {
   id: string;
@@ -46,6 +47,7 @@ type WatchRow = WatchStatus;
 type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
 type Mode = 'adult' | 'child';
 type Props = {
+  userId: string;
   profileId: string;
   profileName: string;
   mode: Mode;
@@ -61,6 +63,7 @@ const HINT_KEY = 'qamar-feed-hint-seen';
 const SIGNED_URL_TTL_SECONDS = 900;
 
 export function VideoFeed({
+  userId,
   profileId,
   profileName,
   mode,
@@ -850,6 +853,7 @@ export function VideoFeed({
           )}
 
           <div className="qfeed-top-actions">
+            <NotificationCenter userId={userId} />
             <button type="button" className="qfeed-icon-button" aria-label="ابحث في الفيديوهات" onClick={() => setSearchOpen((current) => !current)}><Search size={20} /></button>
             <button type="button" className="qfeed-icon-button" aria-label="تحديث الموجز" onClick={refreshFeed} disabled={loading}><RefreshCw size={19} className={loading ? 'qfeed-spin' : undefined} /></button>
           </div>

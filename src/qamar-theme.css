@@ -3602,3 +3602,78 @@
 @media(max-width:700px){.dashboard-page{padding:18px 12px 110px}.dashboard-hero{padding:21px;border-radius:18px}.dashboard-hero h1{font-size:24px}.dashboard-cards{grid-template-columns:1fr 1fr}.dashboard-grid{grid-template-columns:1fr}.dashboard-toolbar{align-items:flex-start;flex-direction:column}.form-two{grid-template-columns:1fr}.course-row{grid-template-columns:1fr auto}.course-row svg{display:none}}
 
 .education-course-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.education-course-summary>div{display:flex;flex-direction:column;gap:4px;padding:13px;border:1px solid #eee6ed;border-radius:13px;background:#faf8fb}.education-course-summary span{color:#817786;font-size:12px}.education-course-summary strong{font-size:15px}.education-course-description{padding:16px;border:1px solid #eee6ed;border-radius:14px;margin-bottom:16px}.education-course-description h3{margin:0 0 8px;font-size:16px}.education-course-description p{margin:0;line-height:1.8;color:#5e5666}.education-course-description .review-security-note,.education-course-description .rights-status{margin-top:12px}@media(max-width:600px){.education-course-summary{grid-template-columns:1fr}}
+
+/* --------------------------------------------------------------------------
+   Qamar final polish: themes, notifications, child motion and safe exit hint
+   -------------------------------------------------------------------------- */
+html[data-theme='dark'] .qapp-page.is-scroll,
+html[data-theme='dark'] .qapp-page.is-profile { background: #0b1224; color: #edf2ff; }
+html[data-theme='dark'] .app-subpage,
+html[data-theme='dark'] .account-card,
+html[data-theme='dark'] .dashboard-panel,
+html[data-theme='dark'] .account-menu-item,
+html[data-theme='dark'] .account-identity-card { color: #edf2ff; background: #121d36; border-color: #ffffff18; }
+html[data-theme='dark'] .subpage-heading h1,
+html[data-theme='dark'] .account-card h2,
+html[data-theme='dark'] .account-menu-copy strong,
+html[data-theme='dark'] .account-section-caption { color: #f7f9ff; }
+html[data-theme='dark'] .account-menu-copy small,
+html[data-theme='dark'] .account-card p,
+html[data-theme='dark'] .field-hint,
+html[data-theme='dark'] .account-private-note { color: #aab8d3; }
+html[data-theme='dark'] .qback-button,
+html[data-theme='dark'] .account-back-button,
+html[data-theme='dark'] .notification-option { color: #dce5f8; background: #182542; border-color: #ffffff1c; }
+html[data-theme='dark'] .notification-option strong { color: #f2f5ff; }
+html[data-theme='dark'] input, html[data-theme='dark'] textarea, html[data-theme='dark'] select { color: #edf2ff; background: #0d172d; border-color: #ffffff24; }
+
+.qnotification-center { position: relative; z-index: 100; }
+.qnotification-trigger { position: relative; }
+.qnotification-badge { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; color: #1c2440; background: #f1c76f; border: 2px solid #101b3b; border-radius: 999px; font-size: 8px; font-weight: 900; }
+.qnotification-panel { position: absolute; top: calc(100% + 10px); left: 0; width: min(92vw, 350px); overflow: hidden; color: #263354; background: #fff; border: 1px solid #dfe5f0; border-radius: 18px; box-shadow: 0 24px 70px #07112e30; }
+.qnotification-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 15px; border-bottom: 1px solid #eef1f6; }
+.qnotification-panel > header div { display: grid; gap: 3px; }
+.qnotification-panel > header strong { font-size: 15px; }
+.qnotification-panel > header small { color: #8590a8; font-size: 10px; }
+.qnotification-panel > header button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px; color: #49698f; background: #f3f6fb; border: 0; border-radius: 8px; font: inherit; font-size: 10px; font-weight: 800; }
+.qnotification-list { max-height: min(58vh, 420px); overflow-y: auto; }
+.qnotification-item { display: flex; gap: 9px; width: 100%; padding: 12px 14px; color: inherit; text-align: right; background: transparent; border: 0; border-bottom: 1px solid #f0f3f8; }
+.qnotification-item:hover, .qnotification-item.is-unread { background: #f8f6ef; }
+.qnotification-item > span:last-child { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.qnotification-item strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.qnotification-item small { color: #65718b; font-size: 10px; line-height: 1.6; }
+.qnotification-item time { color: #9ca6b9; font-size: 9px; }
+.qnotification-dot { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 5px; background: transparent; border-radius: 50%; }
+.qnotification-item.is-unread .qnotification-dot { background: #d9b25c; box-shadow: 0 0 0 4px #d9b25c1c; }
+.qnotification-empty { display: grid; place-items: center; gap: 7px; padding: 30px 15px; color: #99a4b8; text-align: center; }
+.qnotification-empty p { margin: 0; font-size: 11px; }
+.qnotification-safe { display: flex; gap: 5px; margin: 0; padding: 10px 14px; color: #8792a8; background: #fafbfd; font-size: 9px; line-height: 1.5; }
+.qnotification-dismiss { display: none; }
+html[data-theme='dark'] .qnotification-panel { color: #edf2ff; background: #121d36; border-color: #ffffff1c; }
+html[data-theme='dark'] .qnotification-panel > header, html[data-theme='dark'] .qnotification-item { border-color: #ffffff12; }
+html[data-theme='dark'] .qnotification-item:hover, html[data-theme='dark'] .qnotification-item.is-unread, html[data-theme='dark'] .qnotification-safe { background: #182542; }
+html[data-theme='dark'] .qnotification-item small, html[data-theme='dark'] .qnotification-panel > header small { color: #aab8d3; }
+
+.theme-choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.theme-choice { display: grid; place-items: center; gap: 7px; min-height: 78px; padding: 10px; color: #66738d; background: #f8f9fc; border: 1px solid #e5eaf2; border-radius: 13px; font: inherit; font-size: 10px; }
+.theme-choice.is-active { color: #263b68; background: #fff8e8; border-color: #e4be66; box-shadow: 0 5px 15px #d9b25c20; }
+.theme-choice strong { font-size: 10px; }
+html[data-theme='dark'] .theme-choice { color: #aab8d3; background: #182542; border-color: #ffffff18; }
+html[data-theme='dark'] .theme-choice.is-active { color: #ffe8b0; background: #40331b; border-color: #d9b25c; }
+
+.child-magic-card { position: relative; display: flex; align-items: center; min-height: 126px; margin: 14px 0; padding: 20px 18px; overflow: hidden; color: #fff; background: linear-gradient(135deg, #5d55bf, #2d8db7 58%, #4cbb8d); border: 0; border-radius: 23px; box-shadow: 0 14px 34px #355a9b2b; isolation: isolate; }
+.child-magic-card::before { position: absolute; inset: -70%; content: ''; background: conic-gradient(from 90deg, transparent, #ffffff25, transparent 35%); animation: childMagicRotate 9s linear infinite; z-index: -1; }
+.child-magic-card > div { max-width: 78%; }
+.child-magic-card h2 { margin: 5px 0 4px; color: #fff; font-size: 19px; }
+.child-magic-card p { margin: 0; color: #e9f6ff; font-size: 11px; line-height: 1.8; }
+.child-magic-card .eyebrow { color: #ddffd9; }
+.child-magic-orb { position: absolute; display: grid; place-items: center; color: #263a6b; background: #ffffffd9; border-radius: 50%; box-shadow: 0 8px 18px #113b5b30; animation: childMagicFloat 3s ease-in-out infinite; }
+.child-magic-orb-one { top: 14px; left: 18px; width: 34px; height: 34px; }
+.child-magic-orb-two { right: 15px; bottom: 15px; width: 39px; height: 39px; animation-delay: -.9s; }
+.child-magic-stars i { position: absolute; width: 5px; height: 5px; background: #fff5b6; border-radius: 50%; animation: childMagicTwinkle 1.8s ease-in-out infinite; }
+.child-magic-stars i:nth-child(1) { top: 20px; right: 29%; } .child-magic-stars i:nth-child(2) { right: 20%; bottom: 26px; animation-delay: .5s; } .child-magic-stars i:nth-child(3) { top: 48%; left: 35%; animation-delay: 1s; }
+@keyframes childMagicFloat { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-7px) rotate(5deg); } }
+@keyframes childMagicRotate { to { transform: rotate(360deg); } }
+@keyframes childMagicTwinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .child-magic-card::before, .child-magic-orb, .child-magic-stars i { animation: none; } }
+.qapp-exit-hint { position: fixed; right: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 300; padding: 11px 17px; color: #fff; background: #101a32ed; border: 1px solid #f1c76f55; border-radius: 999px; box-shadow: 0 12px 30px #0005; font-size: 11px; font-weight: 800; transform: translateX(50%); animation: qmToastIn .2s ease both; }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bell, Bookmark, Check, ChevronLeft, CircleUserRound, Clock3, Crown, Film, LockKeyhole, LogOut,
-  GraduationCap, ShieldCheck, SlidersHorizontal, Upload, UserPlus, UserRound, UsersRound,
+  Bell, Bookmark, Check, ChevronLeft, CircleUserRound, Clock3, Crown, Film, Gamepad2, LockKeyhole, LogOut,
+  GraduationCap, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Moon, MonitorCog, Upload, UserPlus, UserRound, UsersRound,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { AudienceSettings } from './AudienceSettings';
@@ -11,7 +11,8 @@ import { TeacherSettings } from './TeacherSettings';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
 type WatchStatus = { daily_limit_minutes: number | null; bonus_minutes: number; seconds_watched: number; remaining_seconds: number | null };
-type AccountSection = 'menu' | 'details' | 'creator' | 'teacher' | 'audience' | 'profiles' | 'videos' | 'notifications' | 'privacy' | 'vip';
+type AccountSection = 'menu' | 'details' | 'creator' | 'teacher' | 'audience' | 'profiles' | 'videos' | 'notifications' | 'privacy' | 'vip' | 'appearance';
+type ThemeMode = 'system' | 'light' | 'dark';
 type NoticePreferences = { videoUpdates: boolean; productUpdates: boolean };
 
 type Props = {
@@ -44,6 +45,7 @@ export function AccountSettings({
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [notifications, setNotifications] = useState<NoticePreferences>(() => readNoticePreferences(userId));
+  const [theme, setTheme] = useState<ThemeMode>(() => readTheme());
   const [childWatch, setChildWatch] = useState<WatchStatus | null>(null);
   const [childWatchLoading, setChildWatchLoading] = useState(false);
   const handledProfilesRequest = useRef(profilesRequest);
@@ -89,6 +91,15 @@ export function AccountSettings({
     }
   }
 
+  function updateTheme(next: ThemeMode) {
+    setTheme(next);
+    if (next === 'system') localStorage.removeItem('qamar-theme');
+    else localStorage.setItem('qamar-theme', next);
+    const resolved = next === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : next;
+    document.documentElement.dataset.theme = resolved;
+    window.dispatchEvent(new CustomEvent('qamar-theme-change', { detail: resolved }));
+  }
+
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -103,7 +114,7 @@ export function AccountSettings({
   const sectionTitles: Record<AccountSection, string> = {
     menu: 'حسابي', details: 'بيانات الحساب', creator: 'ملفي العام', teacher: 'مساحة المدرس', audience: 'ملف المشاهدة',
     profiles: 'ملفات المشاهدة', videos: 'فيديوهاتي', notifications: 'التنبيهات',
-    privacy: 'الخصوصية والأمان', vip: 'عضوية VIP',
+    privacy: 'الخصوصية والأمان', vip: 'عضوية VIP', appearance: 'شكل التطبيق',
   };
   const managedProfile = managedProfileId ? profiles.find((item) => item.id === managedProfileId) ?? null : null;
   const audienceProfile = managedProfile ?? profile;
@@ -155,12 +166,15 @@ export function AccountSettings({
             </section>
           )}
 
+          {profile.profile_type === 'child' && <section className="child-magic-card"><span className="child-magic-orb child-magic-orb-one"><Sparkles size={18} /></span><span className="child-magic-orb child-magic-orb-two"><Gamepad2 size={19} /></span><div><span className="eyebrow"><Sparkles size={13} /> مساحة آمنة ومرحة</span><h2>جاهز تتعلم وتكتشف؟</h2><p>استكشف فيديوهات مناسبة لسنك، وخلي ولي أمرك يفتح لك التعليم بأمان.</p></div><div className="child-magic-stars" aria-hidden="true"><i /><i /><i /></div></section>}
+
           {profile.profile_type === 'child' ? (
             <div className="account-menu-group" aria-label="مساحة الطفل">
               <h2>مساحة الطفل</h2>
               <AccountMenuItem icon={<Film size={19} />} title="فيديوهاتي" detail="الفيديوهات المنشورة وطلبات المراجعة" onClick={() => setSection('videos')} />
               <AccountMenuItem icon={<Upload size={19} />} title="رفع فيديو (لولي الأمر)" detail="أضف فيديو لملف الطفل للمراجعة" onClick={onUpload} />
               <AccountMenuItem icon={<Bookmark size={19} />} title="الخصوصية والأمان" detail="كيف يحمي قمر بياناتك" onClick={() => setSection('privacy')} />
+              <AccountMenuItem icon={<Sun size={19} />} title="شكل التطبيق" detail="فاتح أو داكن أو حسب الجهاز" onClick={() => setSection('appearance')} />
             </div>
           ) : (
             <>
@@ -183,6 +197,7 @@ export function AccountSettings({
                 <AccountMenuItem icon={<Bell size={19} />} title="التنبيهات" detail="تفضيلات التنبيه على هذا الجهاز" onClick={() => setSection('notifications')} />
                 <AccountMenuItem icon={<Bookmark size={19} />} title="الخصوصية والأمان" detail="كيف يحمي قمر بياناتك" onClick={() => setSection('privacy')} />
                 <AccountMenuItem icon={<Crown size={19} />} title="عضوية VIP" detail="الشراء غير متاح حالياً" onClick={() => setSection('vip')} />
+                <AccountMenuItem icon={<Sun size={19} />} title="شكل التطبيق" detail="فاتح أو داكن أو حسب الجهاز" onClick={() => setSection('appearance')} />
               </div>
             </>
           )}
@@ -314,11 +329,19 @@ export function AccountSettings({
 
           {section === 'notifications' && (
             <section className="account-card notification-settings">
-              <div className="account-card-heading"><span className="account-card-icon"><Bell size={20} /></span><div><h2>تفضيلات التنبيه</h2><p>اختيارات محلية فقط؛ لا ترسل تنبيهات حالياً.</p></div></div>
-              <label className="notification-option"><span><strong>تحديثات فيديوهاتي</strong><small>حفظ تفضيل محلي فقط؛ تنبيهات الحالة غير مفعّلة.</small></span><input type="checkbox" checked={notifications.videoUpdates} onChange={(event) => updateNotifications({ ...notifications, videoUpdates: event.target.checked })} /></label>
-              <label className="notification-option"><span><strong>أخبار وميزات قمر</strong><small>حفظ تفضيل محلي فقط؛ لا يُرسل إشعار عند إضافة ميزة.</small></span><input type="checkbox" checked={notifications.productUpdates} onChange={(event) => updateNotifications({ ...notifications, productUpdates: event.target.checked })} /></label>
+              <div className="account-card-heading"><span className="account-card-icon"><Bell size={20} /></span><div><h2>تفضيلات التنبيه</h2><p>الإشعارات المهمة تظهر داخل التطبيق فوراً من الإدارة أو من حالة الدروس والمحتوى.</p></div></div>
+              <label className="notification-option"><span><strong>تحديثات فيديوهاتي</strong><small>تنبيهات مراجعة الفيديوهات وحالة النشر.</small></span><input type="checkbox" checked={notifications.videoUpdates} onChange={(event) => updateNotifications({ ...notifications, videoUpdates: event.target.checked })} /></label>
+              <label className="notification-option"><span><strong>أخبار وميزات قمر</strong><small>تنبيهات المنتجات والإعلانات العامة من الإدارة.</small></span><input type="checkbox" checked={notifications.productUpdates} onChange={(event) => updateNotifications({ ...notifications, productUpdates: event.target.checked })} /></label>
               {error && <p className="form-error" role="alert">{error}</p>}
-              <p className="account-private-note"><ShieldCheck size={16} /> تُحفظ هذه التفضيلات على هذا الجهاز فقط. إرسال إشعارات فعلية أو إشعارات Push غير مفعّل بعد.</p>
+              <p className="account-private-note"><ShieldCheck size={16} /> التفضيلات تخص طريقة عرض التنبيهات، بينما الإشعارات نفسها محفوظة ومحمية في حسابك.</p>
+            </section>
+          )}
+
+          {section === 'appearance' && (
+            <section className="account-card appearance-settings">
+              <div className="account-card-heading"><span className="account-card-icon"><MonitorCog size={20} /></span><div><h2>شكل التطبيق</h2><p>اختار الشكل المريح لك، أو خلّي قمر يتبع إعدادات جهازك مباشرة.</p></div></div>
+              <div className="theme-choice-grid">{([['system', 'حسب الجهاز', <MonitorCog size={19} />], ['light', 'فاتح', <Sun size={19} />], ['dark', 'داكن', <Moon size={19} />]] as const).map(([value, label, icon]) => <button type="button" key={value} className={`theme-choice${theme === value ? ' is-active' : ''}`} onClick={() => updateTheme(value)}>{icon}<strong>{label}</strong>{theme === value && <Check size={16} />}</button>)}</div>
+              <p className="account-private-note"><ShieldCheck size={16} /> اختيار الثيم خاص بهذا الجهاز ولا يظهر لأي مستخدم آخر.</p>
             </section>
           )}
 
@@ -364,6 +387,15 @@ function readNoticePreferences(userId: string): NoticePreferences {
     // Use sensible defaults if storage is unavailable or malformed.
   }
   return { videoUpdates: true, productUpdates: false };
+}
+
+function readTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem('qamar-theme');
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
+  } catch {
+    return 'system';
+  }
 }
 
 function ageBandLabel(value: string) {

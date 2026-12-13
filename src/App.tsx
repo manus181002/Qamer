@@ -15,6 +15,7 @@ import { PersonalProfile } from './components/PersonalProfile';
 import { EducationSection } from './components/EducationSection';
 import { ParentDashboard } from './components/ParentDashboard';
 import { TeacherDashboard } from './components/TeacherDashboard';
+import { NotificationCenter } from './components/NotificationCenter';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
 type AppTab = 'home' | 'following' | 'education' | 'upload' | 'profile' | 'account' | 'parent-dashboard' | 'teacher-dashboard';
@@ -43,6 +44,53 @@ export default function App() {
   const [parentGateBusy, setParentGateBusy] = useState(false);
   const [teacherProfile, setTeacherProfile] = useState<{ is_verified: boolean } | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const tabHistoryRef = useRef<AppTab[]>(['home']);
+  const skipTabHistoryRef = useRef(false);
+  const exitArmedRef = useRef(false);
+  const allowBrowserExitRef = useRef(false);
+  const [exitHint, setExitHint] = useState('');
+
+  useEffect(() => {
+    const saved = localStorage.getItem('qamar-theme');
+    const preferred = saved === 'light' || saved === 'dark' ? saved : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = preferred;
+    const onThemeChange = (event: Event) => { const value = (event as CustomEvent<'light' | 'dark'>).detail; document.documentElement.dataset.theme = value; };
+    window.addEventListener('qamar-theme-change', onThemeChange);
+    return () => window.removeEventListener('qamar-theme-change', onThemeChange);
+  }, []);
+
+  useEffect(() => {
+    if (skipTabHistoryRef.current) { skipTabHistoryRef.current = false; return; }
+    const stack = tabHistoryRef.current;
+    if (stack[stack.length - 1] !== tab) { stack.push(tab); window.history.pushState({ qamarTab: tab }, '', window.location.href); }
+  }, [tab]);
+
+  useEffect(() => {
+    const onBack = () => {
+      if (allowBrowserExitRef.current) return;
+      const stack = tabHistoryRef.current;
+      if (stack.length > 1) {
+        stack.pop();
+        skipTabHistoryRef.current = true;
+        setTab(stack[stack.length - 1]);
+        return;
+      }
+      const now = Date.now();
+      if (exitArmedRef.current && now - Number(sessionStorage.getItem('qamar-back-at') ?? 0) < 2200) {
+        exitArmedRef.current = false;
+        allowBrowserExitRef.current = true;
+        window.history.go(-1);
+        return;
+      }
+      exitArmedRef.current = true;
+      sessionStorage.setItem('qamar-back-at', String(now));
+      setExitHint('اضغط رجوع مرة ثانية للخروج من قمر');
+      window.history.pushState({ qamarHome: true }, '', window.location.href);
+      window.setTimeout(() => { exitArmedRef.current = false; setExitHint(''); }, 2200);
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -344,6 +392,7 @@ export default function App() {
             <span><strong>قمر</strong><small>QAMAR</small></span>
           </button>
           <div className="qapp-topbar-actions">
+            <NotificationCenter userId={session.user.id} />
             {mode === 'child' ? (
               <button className="qparent-entry" type="button" onClick={requestParentAccess} aria-label="دخول ولي الأمر">
                 <LockKeyhole size={16} />
@@ -371,6 +420,7 @@ export default function App() {
         {isFeed && (
           <VideoFeed
             key={activeProfile.id}
+            userId={session.user.id}
             profileId={activeProfile.id}
             profileName={activeProfile.display_name}
             mode={mode}
@@ -454,6 +504,8 @@ export default function App() {
         <NavButton active={tab === 'profile'} label="ملفي" icon={<CircleUserRound size={23} />} onClick={() => setTab('profile')} />
         <NavButton active={tab === 'account'} label="حسابي" icon={<Settings2 size={23} />} onClick={() => setTab('account')} />
       </nav>
+
+      {exitHint && <div className="qapp-exit-hint" role="status">{exitHint}</div>}
 
       {parentGateOpen && (
         <div
