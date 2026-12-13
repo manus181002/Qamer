@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, CheckCheck, CircleAlert, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -44,14 +45,14 @@ export function NotificationCenter({ userId }: { userId: string }) {
     <button className="qapp-icon-button qnotification-trigger" type="button" onClick={() => { setOpen((value) => !value); if (!open) void load(); }} aria-label={`الإشعارات${unread ? `، ${unread} غير مقروءة` : ''}`} aria-expanded={open}>
       <Bell size={19} />{unread > 0 && <span className="qnotification-badge">{unread > 9 ? '9+' : unread}</span>}
     </button>
-    {open && <>
-      <button className="qnotification-dismiss" type="button" aria-label="إغلاق الإشعارات" onClick={() => setOpen(false)}><X size={16} /></button>
-      <section className="qnotification-panel" aria-label="الإشعارات">
-        <header><div><strong>الإشعارات</strong><small>{unread ? `${unread} غير مقروءة` : 'كل شيء محدث'}</small></div><button type="button" onClick={() => void markAll()} disabled={busy || unread === 0}><CheckCheck size={15} /> قراءة الكل</button></header>
+    {open && createPortal(<>
+      <button className="qnotification-dismiss" type="button" aria-label="إغلاق الإشعارات" onClick={() => setOpen(false)} />
+      <section className="qnotification-panel" aria-label="الإشعارات" dir="rtl">
+        <header><div><strong>الإشعارات</strong><small>{unread ? `${unread} غير مقروءة` : 'كل شيء محدث'}</small></div><button type="button" onClick={() => void markAll()} disabled={busy || unread === 0}><CheckCheck size={15} /> قراءة الكل</button><button type="button" className="qnotification-close" onClick={() => setOpen(false)} aria-label="إغلاق الإشعارات"><X size={17} /></button></header>
         {items.length === 0 ? <div className="qnotification-empty"><Bell size={24} /><p>مفيش إشعارات جديدة دلوقتي.</p></div> : <div className="qnotification-list">{items.map((item) => <button className={`qnotification-item${item.read_at ? '' : ' is-unread'}`} type="button" key={item.id} onClick={() => void markOne(item)}><span className="qnotification-dot" /><span><strong>{item.title}</strong><small>{item.body}</small><time>{formatDate(item.created_at)}</time></span></button>)}</div>}
         <p className="qnotification-safe"><CircleAlert size={13} /> الإشعارات داخل التطبيق فقط ولا تعرض بيانات الطفل الحساسة.</p>
       </section>
-    </>}
+    </>, document.body)}
   </div>;
 }
 

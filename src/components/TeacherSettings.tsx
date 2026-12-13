@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, BookOpen, Camera, Check, CircleAlert, Clock3, GraduationCap, ImagePlus, Radio, RefreshCw, ShieldCheck, Video, X } from 'lucide-react';
+import { BadgeCheck, BookOpen, Camera, Check, CircleAlert, Clock3, GraduationCap, ImagePlus, Radio, RefreshCw, Save, ShieldCheck, Video, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { LiveLessonRoom, type LiveSessionInfo } from './LiveLessonRoom';
 
@@ -34,6 +34,8 @@ type TeacherSession = {
   requested_at: string;
   accepted_at: string | null;
   parent_consent_at: string | null;
+  score_percent: number | null;
+  teacher_feedback: string | null;
 };
 type Props = { userId: string; defaultName: string };
 const POLL_MS = 8000;
@@ -71,6 +73,7 @@ export function TeacherSettings({ userId, defaultName }: Props) {
   const [sessions, setSessions] = useState<TeacherSession[]>([]);
   const [sessionsError, setSessionsError] = useState('');
   const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
+  const [gradeDrafts, setGradeDrafts] = useState<Record<string, { score: string; feedback: string }>>({});
   const [activeRoom, setActiveRoom] = useState<LiveSessionInfo | null>(null);
   const [livePrice, setLivePrice] = useState('0');
   const [liveDuration, setLiveDuration] = useState('30');
@@ -253,6 +256,25 @@ export function TeacherSettings({ userId, defaultName }: Props) {
     await loadSessions(true);
   }
 
+  async function saveLessonGrade(session: TeacherSession) {
+    const client = supabase;
+    if (!client) return;
+    const draft = gradeDrafts[session.id] ?? { score: session.score_percent == null ? '' : String(session.score_percent), feedback: session.teacher_feedback ?? '' };
+    const score = Number(draft.score);
+    if (draft.score.trim() === '' || !Number.isFinite(score) || score < 0 || score > 100) {
+      setSessionsError('اكتب درجة مئوية بين 0 و100.');
+      return;
+    }
+    setSessionBusyId(session.id); setSessionsError(''); setNotice('');
+    const { error: gradeError } = await client.rpc('set_qamar_live_session_grade', {
+      p_session_id: session.id, p_score_percent: score, p_teacher_feedback: draft.feedback.trim() || null,
+    });
+    setSessionBusyId(null);
+    if (gradeError) { setSessionsError('تعذر حفظ تقييم الدرس. تأكد من نشر تحديث قاعدة البيانات وأن الحصة انتهت.'); return; }
+    setNotice('تم حفظ تقييم الحصة وسيظهر لولي الأمر في لوحة العائلة.');
+    await loadSessions(true);
+  }
+
   function join(session: TeacherSession) {
     setActiveRoom({
       id: session.id,
@@ -265,6 +287,7 @@ export function TeacherSettings({ userId, defaultName }: Props) {
 
   const pending = sessions.filter((session) => session.status === 'requested');
   const accepted = sessions.filter((session) => session.status === 'accepted' || session.status === 'live');
+  const ended = sessions.filter((session) => session.status === 'ended').slice(0, 20);
 
   return (
     <div className="qteacher" dir="rtl">
@@ -364,7 +387,7 @@ export function TeacherSettings({ userId, defaultName }: Props) {
                 <p className="qteacher-empty"><Clock3 size={20} /> لسه مفيش طلبات جلسات.</p>
               ) : (
                 <div className="qteacher-session-list">
-                  {[...pending, ...accepted].map((session) => (
+                  {[...pending, ...accepted, ...ended].map((session) => (
                     <article className={`qteacher-session is-${session.status}`} key={session.id}>
                       <div className="qteacher-session-top">
                         <strong>{session.student_name}</strong>
@@ -382,6 +405,11 @@ export function TeacherSettings({ userId, defaultName }: Props) {
                           <button type="button" className="qedu-join" onClick={() => join(session)}><Video size={16} /> ادخل الجلسة</button>
                         )}
                       </div>
+                      {session.status === 'ended' && <div className="qteacher-grade-form">
+                        <label>تقييم الدرس (%)<input type="number" min="0" max="100" step="0.1" value={gradeDrafts[session.id]?.score ?? (session.score_percent == null ? '' : String(session.score_percent))} onChange={(event) => setGradeDrafts((current) => ({ ...current, [session.id]: { score: event.target.value, feedback: current[session.id]?.feedback ?? session.teacher_feedback ?? '' } }))} placeholder="مثال: 85" /></label>
+                        <label>ملاحظة لوليّ الأمر<textarea maxLength={500} value={gradeDrafts[session.id]?.feedback ?? session.teacher_feedback ?? ''} onChange={(event) => setGradeDrafts((current) => ({ ...current, [session.id]: { score: current[session.id]?.score ?? (session.score_percent == null ? '' : String(session.score_percent)), feedback: event.target.value } }))} placeholder="نقطة قوة أو جانب يحتاج مراجعة (اختياري)" /></label>
+                        <button type="button" className="qedu-join" disabled={sessionBusyId === session.id} onClick={() => void saveLessonGrade(session)}><Save size={15} />{sessionBusyId === session.id ? 'جارٍ الحفظ…' : session.score_percent == null ? 'حفظ التقييم' : 'تحديث التقييم'}</button>
+                      </div>}
                     </article>
                   ))}
                 </div>

@@ -14,13 +14,14 @@ type VideoItem = {
 };
 type CommentItem = { id: string; body: string; status: 'pending' | 'approved' | 'rejected'; created_at: string };
 type StateFilter = 'all' | VideoItem['status'];
+type Props = { focusVideoId?: string | null; onFocusConsumed?: () => void };
 const PAGE_SIZE = 30;
 const filters: { value: StateFilter; label: string }[] = [
   { value: 'all', label: 'الكل' }, { value: 'pending_review', label: 'قيد المراجعة' },
   { value: 'approved', label: 'معتمد' }, { value: 'rejected', label: 'مرفوض' }, { value: 'suspended', label: 'موقوف' },
 ];
 
-export function AdminVideoLibrary() {
+export function AdminVideoLibrary({ focusVideoId, onFocusConsumed }: Props) {
   const [items, setItems] = useState<VideoItem[]>([]);
   const [filter, setFilter] = useState<StateFilter>('all');
   const [page, setPage] = useState(0);
@@ -60,7 +61,7 @@ export function AdminVideoLibrary() {
 
   function changeFilter(next: StateFilter) { setFilter(next); setPage(0); setSelected(null); setNotice(''); }
 
-  async function openDetails(item: VideoItem) {
+  const openDetails = useCallback(async (item: VideoItem) => {
     if (!adminSupabase) return;
     setSelected(item); setTitle(item.title); setDescription(item.description ?? ''); setSignedUrl(''); setComments([]); setError(''); setNotice('');
     const [urlResult, commentResult] = await Promise.all([
@@ -71,7 +72,28 @@ export function AdminVideoLibrary() {
     else setSignedUrl(urlResult.data.signedUrl);
     if (commentResult.error) setError((current) => current ? `${current} تعذر تحميل التعليقات.` : 'تعذر تحميل التعليقات المرتبطة بهذا الفيديو.');
     else setComments((commentResult.data ?? []) as CommentItem[]);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!focusVideoId || !adminSupabase) return;
+    let active = true;
+    setFilter('all'); setPage(0); setSelected(null); setError('');
+    void adminSupabase.from('video_submissions')
+      .select('id,title,description,storage_path,status,submitted_at,approved_at,rights_confirmed_at')
+      .eq('id', focusVideoId)
+      .maybeSingle()
+      .then(async ({ data, error: queryError }) => {
+        if (!active) return;
+        if (queryError || !data) {
+          setError('تعذر العثور على الفيديو المبلّغ عنه. قد يكون حُذف أو أن صلاحية المعاينة غير متاحة.');
+          onFocusConsumed?.();
+          return;
+        }
+        await openDetails(data as VideoItem);
+        if (active) onFocusConsumed?.();
+      });
+    return () => { active = false; };
+  }, [focusVideoId, onFocusConsumed, openDetails]);
 
   async function saveMetadata(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

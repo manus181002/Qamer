@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { BookOpen, CircleAlert, DollarSign, Film, GraduationCap, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound, Video } from 'lucide-react';
+import { Activity, BookOpen, CircleAlert, DollarSign, Film, GraduationCap, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound, Video } from 'lucide-react';
 import { adminSupabase } from '../lib/adminSupabase';
+import { AdminActivity } from './AdminActivity';
+import { AdminVideoReports } from './AdminVideoReports';
 import { AdminCommentReview } from './AdminCommentReview';
 import { AdminChoiceManager } from './AdminChoiceManager';
 import { AdminReview } from './AdminReview';
@@ -14,7 +16,7 @@ import { AdminNotificationComposer } from './AdminNotificationComposer';
 import { AdminOverview } from './AdminOverview';
 import { AdminAccounts } from './AdminAccounts';
 
-type Panel = 'overview' | 'accounts' | 'videos' | 'library' | 'teachers' | 'education' | 'live-pricing' | 'notifications' | 'phones' | 'choices' | 'comments';
+type Panel = 'overview' | 'accounts' | 'activity' | 'videos' | 'library' | 'video-reports' | 'teachers' | 'education' | 'live-pricing' | 'notifications' | 'phones' | 'choices' | 'comments';
 
 type AccountFormProps = {
   bootstrap: boolean;
@@ -27,6 +29,7 @@ export function AdminPortal() {
   const [authorized, setAuthorized] = useState(false);
   const [authorizationChecked, setAuthorizationChecked] = useState(false);
   const [panel, setPanel] = useState<Panel>('overview');
+  const [focusVideoId, setFocusVideoId] = useState<string | null>(null);
   const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
@@ -34,6 +37,8 @@ export function AdminPortal() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/admin';
   const isBootstrap = path === '/admin/setup';
   const isAccountCreation = path === '/admin/create-account';
+  const openReportedVideo = useCallback((videoId: string) => { setFocusVideoId(videoId); setPanel('library'); }, []);
+  const clearFocusedVideo = useCallback(() => setFocusVideoId(null), []);
 
   useEffect(() => {
     if (!adminSupabase) {
@@ -198,8 +203,10 @@ export function AdminPortal() {
       <nav className="admin-portal-tabs" aria-label="أقسام لوحة الإدارة">
         <button className={panel === 'overview' ? 'active' : ''} type="button" onClick={() => setPanel('overview')}><ShieldCheck size={16} />نظرة عامة</button>
         <button className={panel === 'accounts' ? 'active' : ''} type="button" onClick={() => setPanel('accounts')}><UsersRound size={16} />الحسابات</button>
+        <button className={panel === 'activity' ? 'active' : ''} type="button" onClick={() => setPanel('activity')}><Activity size={16} />نشاط المستخدمين</button>
         <button className={panel === 'videos' ? 'active' : ''} type="button" onClick={() => setPanel('videos')}><Film size={16} />مراجعة الفيديوهات</button>
         <button className={panel === 'library' ? 'active' : ''} type="button" onClick={() => setPanel('library')}><Video size={16} />كل الفيديوهات</button>
+        <button className={panel === 'video-reports' ? 'active' : ''} type="button" onClick={() => setPanel('video-reports')}><CircleAlert size={16} />بلاغات الفيديو</button>
         <button className={panel === 'comments' ? 'active' : ''} type="button" onClick={() => setPanel('comments')}><MessageCircle size={16} />التعليقات</button>
         <button className={panel === 'teachers' ? 'active' : ''} type="button" onClick={() => setPanel('teachers')}><GraduationCap size={16} />المدرسون</button>
         <button className={panel === 'education' ? 'active' : ''} type="button" onClick={() => setPanel('education')}><BookOpen size={16} />مراجعة الحصص</button>
@@ -210,8 +217,10 @@ export function AdminPortal() {
       </nav>
       {panel === 'overview' && <AdminOverview onOpenPanel={(next) => setPanel(next as Panel)} />}
       {panel === 'accounts' && <AdminAccounts />}
+      {panel === 'activity' && <AdminActivity />}
       {panel === 'videos' && <AdminReview />}
-      {panel === 'library' && <AdminVideoLibrary />}
+      {panel === 'library' && <AdminVideoLibrary focusVideoId={focusVideoId} onFocusConsumed={clearFocusedVideo} />}
+      {panel === 'video-reports' && <AdminVideoReports onOpenVideoLibrary={openReportedVideo} />}
       {panel === 'comments' && <AdminCommentReview />}
       {panel === 'teachers' && <AdminTeachers />}
       {panel === 'education' && <AdminEducationReview />}

@@ -508,6 +508,27 @@ button { cursor: pointer; }
 .admin-video-comments li { padding: 10px 11px; background: #fff; border: 1px solid #edf0f5; border-radius: 10px; }
 .admin-video-comments li p { margin: 0; color: #34415e; font-size: 10px; line-height: 1.8; overflow-wrap: anywhere; }
 .admin-video-comments li span { display: block; margin-top: 4px; color: #8b95a8; font-size: 9px; }
+.admin-account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.admin-account-actions button, .admin-restrict-button, .admin-restore-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 8px 11px; border: 1px solid transparent; border-radius: 10px; font: inherit; font-size: 10px; font-weight: 800; cursor: pointer; }
+.admin-account-actions button:disabled, .admin-restrict-button:disabled, .admin-restore-button:disabled { opacity: .55; cursor: wait; }
+.admin-restrict-button { color: #8c2f35; background: #fff0ef; border-color: #f0cdca; }
+.admin-restore-button { color: #1e6b45; background: #eefaf3; border-color: #cdeedb; }
+.admin-status-pill { display: inline-flex; vertical-align: middle; margin-inline-start: 5px; padding: 3px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; }
+.admin-status-pill.is-active { color: #1e6b45; background: #eefaf3; }
+.admin-status-pill.is-suspended { color: #8c2f35; background: #fff0ef; }
+.admin-suspension-note { margin-top: 3px !important; color: #9a5153 !important; }
+.admin-account-card.is-suspended { border-color: #f0d9d7; background: #fffdfd; }
+.admin-activity-search { width: min(100%, 560px); margin: 0 0 12px; }
+.admin-activity-list { display: grid; gap: 8px; }
+.admin-activity-row { display: flex; align-items: center; gap: 11px; }
+.admin-activity-icon { display: grid; flex: 0 0 auto; place-items: center; width: 38px; height: 38px; color: #315d43; background: #edf7f0; border-radius: 12px; }
+.admin-activity-copy { display: grid; gap: 3px; min-width: 0; }
+.admin-activity-copy strong { color: #283552; font-size: 12px; }
+.admin-activity-copy > span { color: #66728a; font-size: 11px; line-height: 1.65; overflow-wrap: anywhere; }
+.admin-activity-copy small { display: inline-flex; align-items: center; gap: 5px; color: #9099ab; font-size: 9px; }
+.admin-restriction-current { display: grid; gap: 5px; margin: 10px 0 14px; padding: 12px; color: #7b3036; background: #fff4f2; border: 1px solid #f0d9d7; border-radius: 12px; font-size: 11px; line-height: 1.7; }
+.admin-restriction-current small { color: #95676a; }
+@media (max-width: 600px) { .admin-account-actions { width: 100%; }.admin-account-actions button { flex: 1; }.admin-activity-row { align-items: flex-start; }.admin-restriction-modal { padding: 18px 15px; } }
 .admin-video-danger-actions { display: flex; gap: 9px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid #edf0f5; }
 .admin-delete-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 9px 14px; color: #fff; background: #9d3e46; border: 0; border-radius: 11px; font: inherit; font-size: 10px; font-weight: 800; }
 .admin-delete-button:disabled { cursor: wait; opacity: .65; }

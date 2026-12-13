@@ -24,6 +24,8 @@ type Props = {
   profiles: AudienceProfile[];
   activeProfileId: string;
   profilesRequest: number;
+  parentDashboardProfileId?: string;
+  onReturnToParentDashboard?: () => void;
   onSelectProfile: (id: string) => void;
   onRequestParentAccess: () => void;
   onAddChild: () => void;
@@ -35,6 +37,7 @@ type Props = {
 
 export function AccountSettings({
   userId, accountName, email, phone, profile, profiles, activeProfileId, profilesRequest,
+  parentDashboardProfileId, onReturnToParentDashboard,
   onSelectProfile, onRequestParentAccess, onAddChild, onUpload, onSaveName, onProfileSaved, onSignOut,
 }: Props) {
   const [section, setSection] = useState<AccountSection>('menu');
@@ -61,6 +64,12 @@ export function AccountSettings({
       setSection('profiles');
     }
   }, [profilesRequest]);
+  useEffect(() => {
+    if (!parentDashboardProfileId || profile.profile_type !== 'adult') return;
+    if (!profiles.some((item) => item.id === parentDashboardProfileId && item.profile_type === 'child')) return;
+    setManagedProfileId(parentDashboardProfileId);
+    setSection('audience');
+  }, [parentDashboardProfileId, profile.profile_type, profiles]);
   useEffect(() => {
     if (profile.profile_type !== 'child') {
       setChildWatch(null);
@@ -219,10 +228,11 @@ export function AccountSettings({
         <>
           <div className="account-section-topbar">
             <button className="account-back-button" type="button" onClick={() => {
-              if (section === 'audience' && managedProfileId) { setSection('profiles'); setManagedProfileId(null); }
+              if (parentDashboardProfileId && managedProfileId === parentDashboardProfileId) { onReturnToParentDashboard?.(); setManagedProfileId(null); }
+              else if (section === 'audience' && managedProfileId) { setSection('profiles'); setManagedProfileId(null); }
               else setSection('menu');
               setError(''); setNotice('');
-            }} aria-label="العودة لقائمة الحساب"><ChevronLeft size={19} /> {section === 'audience' && managedProfileId ? 'ملفات المشاهدة' : 'حسابي'}</button>
+            }} aria-label={parentDashboardProfileId && managedProfileId === parentDashboardProfileId ? 'العودة إلى لوحة ولي الأمر' : 'العودة لقائمة الحساب'}><ChevronLeft size={19} /> {parentDashboardProfileId && managedProfileId === parentDashboardProfileId ? 'لوحة ولي الأمر' : section === 'audience' && managedProfileId ? 'ملفات المشاهدة' : 'حسابي'}</button>
             <span className="account-section-caption">{sectionTitles[section]}</span>
           </div>
           <div className="subpage-heading account-section-heading">

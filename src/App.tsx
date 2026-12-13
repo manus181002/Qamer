@@ -26,6 +26,8 @@ const ACTIVE_PROFILE_KEY = 'qamar-active-profile';
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(Boolean(supabase));
+  const [accountAccessChecked, setAccountAccessChecked] = useState(false);
+  const [accountSuspended, setAccountSuspended] = useState(false);
   const [profiles, setProfiles] = useState<AudienceProfile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [accountName, setAccountName] = useState('');
@@ -34,6 +36,7 @@ export default function App() {
   const [addingChild, setAddingChild] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [profilesRequest, setProfilesRequest] = useState(0);
+  const [parentDashboardManageProfileId, setParentDashboardManageProfileId] = useState<string | null>(null);
   const [parentGateOpen, setParentGateOpen] = useState(false);
   const [parentGateTarget, setParentGateTarget] = useState<string | null>(null);
   const [parentGateMode, setParentGateMode] = useState<'pin' | 'password' | 'set-pin'>('pin');
@@ -106,6 +109,8 @@ export default function App() {
       setSession(nextSession);
       if (!nextSession) {
         setAccountName('');
+        setAccountSuspended(false);
+        setAccountAccessChecked(false);
         setProfiles([]);
         setActiveProfileId(null);
         setAddingChild(false);
@@ -119,6 +124,29 @@ export default function App() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setAccountSuspended(false);
+      setAccountAccessChecked(false);
+      return;
+    }
+    const client = supabase;
+    let active = true;
+    setAccountAccessChecked(false);
+    void (async () => {
+      try {
+        const { data, error } = await client.rpc('qamar_current_account_is_suspended');
+        if (!active) return;
+        setAccountSuspended(!error && data === true);
+      } catch {
+        if (!active) return;
+        setAccountSuspended(false);
+      }
+      if (active) setAccountAccessChecked(true);
+    })();
+    return () => { active = false; };
+  }, [session?.user.id]);
 
   const loadProfiles = useCallback(async (selectId?: string | null) => {
     if (!supabase || !session?.user.id) return false;
@@ -311,6 +339,16 @@ export default function App() {
     setProfilesRequest((current) => current + 1);
   }
 
+  function manageChildFromDashboard(profileId: string) {
+    setParentDashboardManageProfileId(profileId);
+    setTab('account');
+  }
+
+  function returnToParentDashboard() {
+    setParentDashboardManageProfileId(null);
+    setTab('parent-dashboard');
+  }
+
   async function handleOnboardingCompleted(newProfileId?: string) {
     setAddingChild(false);
     await loadProfiles(newProfileId ?? null);
@@ -346,6 +384,12 @@ export default function App() {
     );
   }
   if (!session) return <ParentAuth />;
+  if (!accountAccessChecked) {
+    return <main className="loading-screen"><div className="brand-mark"><MoonStar size={26} /></div><p>جارٍ التحقق من حالة الحساب…</p></main>;
+  }
+  if (accountSuspended) {
+    return <main className="loading-screen" dir="rtl"><section className="setup-card"><div className="brand-mark"><LockKeyhole size={24} /></div><h1>الحساب موقوف</h1><p>تم تقييد الوصول إلى قمر. إذا كنت ترى أن هذا القرار غير صحيح، تواصل مع فريق الدعم. ينتهي الحظر المؤقت تلقائيًا عند حلول موعده؛ أما الحظر الدائم فيتطلب مراجعة فريق الإدارة.</p><button className="secondary-auth-button" type="button" onClick={() => void supabase?.auth.signOut()}>تسجيل الخروج</button></section></main>;
+  }
 
   if (addingChild) {
     return (
@@ -458,7 +502,7 @@ export default function App() {
           />
         )}
 
-        {tab === 'parent-dashboard' && <ParentDashboard onBack={() => setTab('profile')} />}
+        {tab === 'parent-dashboard' && <ParentDashboard onBack={() => setTab('profile')} onOpenVideo={(videoId, childProfileId) => { setActiveProfileId(childProfileId); openVideoFromProfile(videoId); }} onManageChildProfile={manageChildFromDashboard} />}
         {tab === 'teacher-dashboard' && <TeacherDashboard userId={session.user.id} onBack={() => setTab('profile')} />}
 
         {tab === 'education' && mode === 'child' && (
@@ -475,6 +519,8 @@ export default function App() {
             profiles={profiles}
             activeProfileId={activeProfile.id}
             profilesRequest={profilesRequest}
+            parentDashboardProfileId={parentDashboardManageProfileId ?? undefined}
+            onReturnToParentDashboard={returnToParentDashboard}
             onSelectProfile={selectProfile}
             onRequestParentAccess={requestParentAccess}
             onAddChild={() => setAddingChild(true)}

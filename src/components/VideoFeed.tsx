@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
-  Bookmark, Check, ChevronUp, Clock3, Heart, MessageCircle, MoonStar, Play,
+  AlertTriangle, Bookmark, Check, ChevronUp, Clock3, Flag, Heart, MessageCircle, MoonStar, Play,
   Plus, RefreshCw, Search, Share2, ShieldCheck, Sparkles, UserCheck, UserPlus,
   UsersRound, Volume2, VolumeX, X,
 } from 'lucide-react';
@@ -94,6 +94,12 @@ export function VideoFeed({
   const [commentBody, setCommentBody] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentNotice, setCommentNotice] = useState('');
+  const [shareVideoId, setShareVideoId] = useState<string | null>(null);
+  const [reportVideoId, setReportVideoId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState('inappropriate_for_age');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState('');
   const [creatorProfileId, setCreatorProfileId] = useState<string | null>(() => getRouteCreatorId());
   const [routeVideoId, setRouteVideoId] = useState<string | null>(() => getRouteVideoId());
   const [activeProgress, setActiveProgress] = useState(0);
@@ -782,6 +788,27 @@ export function VideoFeed({
     }
   };
 
+  const submitVideoReport = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || !reportVideoId) { setReportError('تعذر إرسال البلاغ الآن.'); return; }
+    setReportBusy(true); setReportError('');
+    const { error: reportSubmitError } = await supabase.rpc('submit_qamar_video_report', {
+      p_video_id: reportVideoId,
+      p_profile_id: profileId,
+      p_reason: reportReason,
+      p_details: mode === 'adult' ? reportDetails.trim() || null : null,
+    });
+    setReportBusy(false);
+    if (reportSubmitError) {
+      setReportError(reportSubmitError.message.includes('audience_profile_not_owned')
+        ? 'تعذر التحقق من ملف المشاهدة. حدّث الصفحة وحاول مرة أخرى.'
+        : 'لم نتمكن من إرسال البلاغ. تأكد من تحديث قاعدة البيانات ثم حاول مرة أخرى.');
+      return;
+    }
+    setReportVideoId(null); setReportDetails(''); setReportReason('inappropriate_for_age');
+    showToast('تم إرسال البلاغ لفريق المراجعة. شكراً لمساعدتنا في الحفاظ على أمان قمر.');
+  };
+
   const toggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
@@ -823,6 +850,7 @@ export function VideoFeed({
   };
 
   const commentVideo = videos.find((video) => video.id === commentVideoId);
+  const shareVideoTarget = videos.find((video) => video.id === shareVideoId);
   const activeIndex = videos.findIndex((video) => video.id === activeVideoId);
   const remainingMinutes = watchStatus?.remaining_seconds != null ? Math.ceil(watchStatus.remaining_seconds / 60) : null;
   const watchedMinutes = watchStatus ? Math.floor(watchStatus.seconds_watched / 60) : 0;
@@ -1056,7 +1084,7 @@ export function VideoFeed({
                       <span>{video.viewer_saved ? 'محفوظ' : 'حفظ'}</span>
                     </button>
 
-                    <button type="button" className="qaction" onClick={() => void shareVideo(video)} aria-label="مشاركة الفيديو">
+                    <button type="button" className="qaction" onClick={() => setShareVideoId(video.id)} aria-label="مشاركة الفيديو أو الإبلاغ عنه">
                       <Share2 size={29} />
                       <span>مشاركة</span>
                     </button>
@@ -1195,6 +1223,62 @@ export function VideoFeed({
               <button type="submit" disabled={commentBusy}>{commentBusy ? 'بنجهّز…' : <><Check size={16} /> إرسال</>}</button>
             </form>
             {commentNotice && <p className="qsheet-success" role="status">{commentNotice}</p>}
+          </section>
+        </div>
+      )}
+
+      {shareVideoId && (
+        <div className="qsheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShareVideoId(null); }}>
+          <section className="qsheet qshare-sheet" role="dialog" aria-modal="true" aria-labelledby="qshare-title" dir="rtl">
+            <span className="qsheet-handle" aria-hidden="true" />
+            <header className="qsheet-header">
+              <div><h2 id="qshare-title">مشاركة الفيديو</h2><p>{shareVideoTarget?.title ?? 'الفيديو المحدد'}</p></div>
+              <button className="qsheet-close" type="button" onClick={() => setShareVideoId(null)} aria-label="إغلاق خيارات المشاركة"><X size={20} /></button>
+            </header>
+            <div className="qshare-actions">
+              <button type="button" className="qshare-action" onClick={() => { if (shareVideoTarget) void shareVideo(shareVideoTarget); }}>
+                <Share2 size={19} /><span><strong>مشاركة الرابط</strong><small>إرسال الفيديو أو نسخ رابطه</small></span>
+              </button>
+              <button type="button" className="qshare-action is-report" onClick={() => { setReportVideoId(shareVideoId); setShareVideoId(null); setReportError(''); }}>
+                <Flag size={19} /><span><strong>الإبلاغ عن الفيديو</strong><small>اختيار سبب لمراجعته من فريق قمر</small></span>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {reportVideoId && (
+        <div className="qsheet-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !reportBusy) setReportVideoId(null); }}>
+          <section className="qsheet qreport-sheet" role="dialog" aria-modal="true" aria-labelledby="qreport-title" dir="rtl">
+            <span className="qsheet-handle" aria-hidden="true" />
+            <header className="qsheet-header">
+              <div><h2 id="qreport-title"><Flag size={19} /> الإبلاغ عن فيديو</h2><p>{videos.find((video) => video.id === reportVideoId)?.title ?? 'الفيديو المحدد'}</p></div>
+              <button className="qsheet-close" type="button" onClick={() => { if (!reportBusy) setReportVideoId(null); }} aria-label="إغلاق نموذج البلاغ"><X size={20} /></button>
+            </header>
+            <p className="qsheet-note"><ShieldCheck size={14} /> يراجع فريق قمر البلاغات بسرية. اختَر السبب الأقرب للمشكلة.</p>
+            <form className="qreport-form" onSubmit={(event) => void submitVideoReport(event)}>
+              <label htmlFor="qreport-reason">ما المشكلة في هذا الفيديو؟</label>
+              <select id="qreport-reason" value={reportReason} onChange={(event) => setReportReason(event.target.value)} required>
+                <option value="inappropriate_for_age">محتوى غير مناسب لعمر الطفل</option>
+                <option value="violence_or_harm">عنف أو إيذاء</option>
+                <option value="bullying_or_harassment">تنمر أو مضايقة</option>
+                <option value="personal_information">معلومات شخصية أو خصوصية</option>
+                <option value="dangerous_behavior">سلوك أو تحدٍ خطير</option>
+                <option value="copyright">حقوق ملكية أو استخدام غير مصرح</option>
+                <option value="other">مشكلة أخرى</option>
+              </select>
+              {mode === 'adult' && (
+                <>
+                  <label htmlFor="qreport-details">تفاصيل إضافية <small>(اختياري)</small></label>
+                  <textarea id="qreport-details" value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} maxLength={500} rows={3} placeholder="أضف توضيحاً يساعد فريق المراجعة…" />
+                  <small className="qreport-privacy">لا تكتب أسماء الأطفال أو أرقام الهاتف أو أي معلومات شخصية.</small>
+                </>
+              )}
+              {reportError && <p className="qsheet-error" role="alert"><AlertTriangle size={15} /> {reportError}</p>}
+              <button className="qreport-submit" type="submit" disabled={reportBusy}>
+                {reportBusy ? 'جارٍ إرسال البلاغ…' : <><Flag size={16} /> إرسال البلاغ للمراجعة</>}
+              </button>
+            </form>
           </section>
         </div>
       )}
