@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Activity, BookOpen, CircleAlert, DollarSign, Film, GraduationCap, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound, Video } from 'lucide-react';
+import { Activity, BookOpen, CircleAlert, DollarSign, Film, GraduationCap, KeyRound, ListChecks, LogOut, MessageCircle, MoonStar, ShieldCheck, UsersRound, Video, WalletCards } from 'lucide-react';
 import { adminSupabase } from '../lib/adminSupabase';
 import { AdminActivity } from './AdminActivity';
 import { AdminVideoReports } from './AdminVideoReports';
@@ -15,8 +15,11 @@ import { AdminLivePricingReview } from './AdminLivePricingReview';
 import { AdminNotificationComposer } from './AdminNotificationComposer';
 import { AdminOverview } from './AdminOverview';
 import { AdminAccounts } from './AdminAccounts';
+import { AdminWalletManagement } from './AdminWalletManagement';
+import { AdminStaffManager } from './AdminStaffManager';
 
-type Panel = 'overview' | 'accounts' | 'activity' | 'videos' | 'library' | 'video-reports' | 'teachers' | 'education' | 'live-pricing' | 'notifications' | 'phones' | 'choices' | 'comments';
+type Panel = 'overview' | 'accounts' | 'activity' | 'videos' | 'library' | 'video-reports' | 'teachers' | 'education' | 'live-pricing' | 'notifications' | 'phones' | 'choices' | 'comments' | 'wallet' | 'team';
+type AdminAccess = { authorized: boolean; is_superadmin: boolean; permissions: string[]; display_name: string | null };
 
 type AccountFormProps = {
   bootstrap: boolean;
@@ -26,7 +29,7 @@ type AccountFormProps = {
 export function AdminPortal() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(Boolean(adminSupabase));
-  const [authorized, setAuthorized] = useState(false);
+  const [adminAccess, setAdminAccess] = useState<AdminAccess | null>(null);
   const [authorizationChecked, setAuthorizationChecked] = useState(false);
   const [panel, setPanel] = useState<Panel>('overview');
   const [focusVideoId, setFocusVideoId] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export function AdminPortal() {
       if (!active) return;
       setSession(nextSession);
       if (!nextSession) {
-        setAuthorized(false);
+        setAdminAccess(null);
         setAuthorizationChecked(false);
       }
       setLoading(false);
@@ -68,21 +71,28 @@ export function AdminPortal() {
 
   useEffect(() => {
     if (!adminSupabase || !session?.user.id) {
-      setAuthorized(false);
+      setAdminAccess(null);
       setAuthorizationChecked(false);
       return;
     }
     let active = true;
     setAuthorizationChecked(false);
-    void adminSupabase.rpc('is_qamar_admin').then(({ data, error: roleError }) => {
+    void adminSupabase.rpc('get_qamar_admin_access').then(({ data, error: roleError }) => {
       if (!active) return;
-      setAuthorized(!roleError && data === true);
+      const access = data && typeof data === 'object' ? data as AdminAccess : null;
+      setAdminAccess(!roleError && access?.authorized ? access : null);
       setAuthorizationChecked(true);
-      if (roleError || data !== true) setError('هذا الحساب لا يملك صلاحية لوحة قمر. استخدم حساباً مضافاً لقائمة الأدمن.');
+      if (roleError || !access?.authorized) setError('هذا الحساب لا يملك صلاحية لوحة قمر. استخدم حساب أدمن أو موظفًا نشطًا بصلاحيات محددة.');
       else setError('');
     });
     return () => { active = false; };
   }, [session?.user.id]);
+
+  useEffect(() => {
+    if (!adminAccess) return;
+    if (adminAccess.is_superadmin) setPanel('overview');
+    else setPanel(adminAccess.permissions.includes('wallet') ? 'wallet' : 'comments');
+  }, [adminAccess]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +111,7 @@ export function AdminPortal() {
     if (!adminSupabase) return;
     await adminSupabase.auth.signOut();
     setSession(null);
-    setAuthorized(false);
+    setAdminAccess(null);
     setAuthorizationChecked(false);
   }
 
@@ -170,13 +180,46 @@ export function AdminPortal() {
   }
 
   if (!authorizationChecked) return <main className="loading-screen"><div className="brand-mark"><MoonStar size={26} /></div><p>جارٍ التحقق من صلاحية الأدمن…</p></main>;
-  if (!authorized) {
+  if (!adminAccess) {
     return (
       <AdminAccessShell title="صلاحية غير متاحة" subtitle="تسجيل الدخول وحده لا يمنح صلاحية إدارة قمر.">
-        <p className="form-error" role="alert"><CircleAlert size={16} />{error || 'هذا الحساب غير موجود في قائمة qamar_admins.'}</p>
+        <p className="form-error" role="alert"><CircleAlert size={16} />{error || 'هذا الحساب لا يملك صلاحية إدارية نشطة.'}</p>
         <button className="secondary-auth-button" type="button" onClick={() => void signOut()}><LogOut size={16} />تسجيل الخروج</button>
       </AdminAccessShell>
     );
+  }
+
+  const isSuperAdmin = adminAccess.is_superadmin;
+  const canOpen = (permission?: string) => isSuperAdmin || (!!permission && adminAccess.permissions.includes(permission));
+  const navigationGroups: { label: string; items: { key: Panel; label: string; icon: React.ReactNode; permission?: string; superadminOnly?: boolean }[] }[] = [
+    { label: 'المنصة والحسابات', items: [
+      { key: 'overview', label: 'نظرة عامة', icon: <ShieldCheck size={16} /> },
+      { key: 'accounts', label: 'الحسابات', icon: <UsersRound size={16} /> },
+      { key: 'activity', label: 'النشاط', icon: <Activity size={16} /> },
+    ] },
+    { label: 'المحتوى والتفاعل', items: [
+      { key: 'videos', label: 'مراجعة الفيديوهات', icon: <Film size={16} /> },
+      { key: 'library', label: 'كل الفيديوهات', icon: <Video size={16} /> },
+      { key: 'video-reports', label: 'بلاغات الفيديو', icon: <CircleAlert size={16} /> },
+      { key: 'comments', label: 'التعليقات', icon: <MessageCircle size={16} />, permission: 'comments' },
+    ] },
+    { label: 'التعليم', items: [
+      { key: 'teachers', label: 'المدرسون', icon: <GraduationCap size={16} /> },
+      { key: 'education', label: 'مراجعة الحصص', icon: <BookOpen size={16} /> },
+      { key: 'live-pricing', label: 'أسعار الجلسات', icon: <DollarSign size={16} /> },
+    ] },
+    { label: 'العمليات والإعدادات', items: [
+      { key: 'wallet', label: 'المحافظ والشحن', icon: <WalletCards size={16} />, permission: 'wallet' },
+      { key: 'notifications', label: 'الإشعارات', icon: <MessageCircle size={16} /> },
+      { key: 'phones', label: 'طلبات الهاتف', icon: <MessageCircle size={16} /> },
+      { key: 'choices', label: 'اختيارات التسجيل', icon: <ListChecks size={16} /> },
+      { key: 'team', label: 'فريق الإدارة', icon: <UsersRound size={16} />, superadminOnly: true },
+    ] },
+  ];
+  const visibleNavigationGroups = navigationGroups.map((group) => ({ ...group, items: group.items.filter((item) => !item.superadminOnly || isSuperAdmin).filter((item) => canOpen(item.permission)).filter((item) => isSuperAdmin || item.key === 'wallet' || item.key === 'comments') })).filter((group) => group.items.length > 0);
+
+  if (isAccountCreation && !isSuperAdmin) {
+    return <AdminAccessShell title="صلاحية غير متاحة" subtitle="إنشاء أدمن كامل متاح للأدمن الكامل فقط."><p className="form-error" role="alert"><CircleAlert size={16} />يمكنك الدخول إلى الأقسام الممنوحة لك فقط.</p><button className="secondary-auth-button" type="button" onClick={() => window.location.replace('/admin')}>العودة إلى لوحة الإدارة</button></AdminAccessShell>;
   }
 
   if (isAccountCreation) {
@@ -195,25 +238,12 @@ export function AdminPortal() {
     <main className="parent-shell admin-portal-shell">
       <AdminHeader onSignOut={() => void signOut()} />
       <section className="admin-portal-intro">
-        <span className="eyebrow"><ShieldCheck size={15} /> جلسة أدمن معزولة</span>
+        <span className="eyebrow"><ShieldCheck size={15} /> {isSuperAdmin ? 'جلسة الأدمن الكامل' : `موظف إدارة · ${adminAccess.display_name || 'صلاحيات محددة'}`}</span>
         <h1>إدارة قمر</h1>
-        <p>تعمل صلاحيات هذه اللوحة من قاعدة البيانات، وتبقى جلسة المستخدمين منفصلة عنها.</p>
-        <a className="secondary-auth-button admin-create-link" href="/admin/create-account"><UsersRound size={16} />إنشاء حساب أدمن</a>
+        <p>تُقرأ صلاحياتك من قاعدة البيانات ويُتحقق من الإجراءات على الخادم. جلسة المستخدمين منفصلة عن لوحة الإدارة.</p>
       </section>
       <nav className="admin-portal-tabs" aria-label="أقسام لوحة الإدارة">
-        <button className={panel === 'overview' ? 'active' : ''} type="button" onClick={() => setPanel('overview')}><ShieldCheck size={16} />نظرة عامة</button>
-        <button className={panel === 'accounts' ? 'active' : ''} type="button" onClick={() => setPanel('accounts')}><UsersRound size={16} />الحسابات</button>
-        <button className={panel === 'activity' ? 'active' : ''} type="button" onClick={() => setPanel('activity')}><Activity size={16} />نشاط المستخدمين</button>
-        <button className={panel === 'videos' ? 'active' : ''} type="button" onClick={() => setPanel('videos')}><Film size={16} />مراجعة الفيديوهات</button>
-        <button className={panel === 'library' ? 'active' : ''} type="button" onClick={() => setPanel('library')}><Video size={16} />كل الفيديوهات</button>
-        <button className={panel === 'video-reports' ? 'active' : ''} type="button" onClick={() => setPanel('video-reports')}><CircleAlert size={16} />بلاغات الفيديو</button>
-        <button className={panel === 'comments' ? 'active' : ''} type="button" onClick={() => setPanel('comments')}><MessageCircle size={16} />التعليقات</button>
-        <button className={panel === 'teachers' ? 'active' : ''} type="button" onClick={() => setPanel('teachers')}><GraduationCap size={16} />المدرسون</button>
-        <button className={panel === 'education' ? 'active' : ''} type="button" onClick={() => setPanel('education')}><BookOpen size={16} />مراجعة الحصص</button>
-        <button className={panel === 'live-pricing' ? 'active' : ''} type="button" onClick={() => setPanel('live-pricing')}><DollarSign size={16} />أسعار الجلسات</button>
-        <button className={panel === 'notifications' ? 'active' : ''} type="button" onClick={() => setPanel('notifications')}><MessageCircle size={16} />إشعارات المستخدمين</button>
-        <button className={panel === 'phones' ? 'active' : ''} type="button" onClick={() => setPanel('phones')}><MessageCircle size={16} />طلبات الهاتف</button>
-        <button className={panel === 'choices' ? 'active' : ''} type="button" onClick={() => setPanel('choices')}><ListChecks size={16} />اختيارات التسجيل</button>
+        {visibleNavigationGroups.map((group) => <div className="admin-nav-group" key={group.label}><span>{group.label}</span><div>{group.items.map((item) => <button key={item.key} className={panel === item.key ? 'active' : ''} type="button" onClick={() => setPanel(item.key)}>{item.icon}{item.label}</button>)}</div></div>)}
       </nav>
       {panel === 'overview' && <AdminOverview onOpenPanel={(next) => setPanel(next as Panel)} />}
       {panel === 'accounts' && <AdminAccounts />}
@@ -228,7 +258,9 @@ export function AdminPortal() {
       {panel === 'notifications' && <AdminNotificationComposer />}
       {panel === 'phones' && <PhoneAccessAdmin />}
       {panel === 'choices' && <AdminChoiceManager />}
-      <footer className="footer-note"><ShieldCheck size={16} /><span>لا تُمنح الصلاحيات من المتصفح. كل إجراء إداري يتحقق من عضوية الأدمن في Supabase.</span></footer>
+      {panel === 'wallet' && canOpen('wallet') && <AdminWalletManagement />}
+      {panel === 'team' && isSuperAdmin && <AdminStaffManager />}
+      <footer className="footer-note"><ShieldCheck size={16} /><span>الصلاحيات محددة في قاعدة البيانات، ويُتحقق من كل إجراء إداري على الخادم؛ حسابات الموظفين لا تملك صلاحية الأدمن الكامل.</span></footer>
     </main>
   );
 }

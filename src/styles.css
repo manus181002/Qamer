@@ -1018,3 +1018,100 @@ button { cursor: pointer; }
   .qf-self-edit-button, .qf-self-count-button { min-height: 42px; padding: 7px 12px; font-size: 12px; }
   .qf-self-playlist-row button { min-height: 39px; font-size: 11px; }
 }
+
+
+/* Admin-only workspace: grouped navigation, wallet operations and scoped staff. */
+.admin-portal-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; overflow: visible; padding: 4px 0 8px; }
+.admin-nav-group { min-width: 0; padding: 10px; background: #f8fafc; border: 1px solid #e8edf3; border-radius: 15px; }
+.admin-nav-group > span { display: block; margin: 0 3px 7px; color: #929bb0; font-size: 9px; font-weight: 800; }
+.admin-nav-group > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-portal-tabs .admin-nav-group button { min-height: 37px; padding: 7px 9px; font-size: 10px; }
+.admin-nav-group button svg { flex: 0 0 auto; }
+.admin-wallet-workspace, .admin-staff-workspace { margin-top: 22px; padding: 22px; background: linear-gradient(145deg, #fff, #fafbfd); border: 1px solid #e4eaf0; border-radius: 21px; box-shadow: 0 14px 34px #1b2a4c0a; }
+.wallet-admin-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: 13px; margin-top: 18px; }
+.admin-wallet-card, .admin-staff-list-card { min-width: 0; padding: 17px; background: #fff; border: 1px solid #e8ecf2; border-radius: 16px; }
+.wallet-card-heading { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 14px; color: #477458; }
+.wallet-card-heading > svg { flex: 0 0 auto; margin-top: 2px; }
+.wallet-card-heading h3, .admin-staff-list-heading h3 { margin: 0 0 3px; color: #273452; font-size: 13px; }
+.wallet-card-heading p, .admin-staff-list-heading p { margin: 0; color: #8490a5; font-size: 10px; line-height: 1.7; }
+.admin-wallet-search { display: flex; align-items: center; gap: 8px; min-height: 43px; padding: 0 11px; color: #7d899f; background: #fafbfd; border: 1px solid #e1e6ef; border-radius: 11px; }
+.admin-wallet-search input { flex: 1; min-width: 0; height: 40px; color: #273452; background: transparent; border: 0; outline: 0; font: inherit; font-size: 11px; }
+.wallet-account-results, .admin-topup-list, .wallet-audit-list, .admin-staff-list { display: grid; gap: 8px; margin-top: 10px; }
+.wallet-account-result, .admin-topup-request, .wallet-audit-row, .admin-staff-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 12px; background: #fbfcfe; border: 1px solid #edf0f5; border-radius: 12px; }
+.wallet-account-result > div, .admin-topup-main > div, .wallet-audit-row > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.wallet-account-result strong, .admin-topup-main strong, .wallet-audit-row strong { color: #273452; font-size: 11px; }
+.wallet-account-result span, .admin-topup-main span, .wallet-audit-row span { color: #66738c; font-size: 10px; }
+.wallet-account-result small, .wallet-audit-row small, .admin-topup-request > small { color: #8994a8; font-size: 9px; line-height: 1.7; overflow-wrap: anywhere; }
+.wallet-credit-open { flex: 0 0 auto; min-height: 37px; padding: 7px 10px; font-size: 10px; }
+.wallet-filter-row { margin-bottom: 10px; }
+.admin-topup-request { align-items: flex-start; flex-direction: column; }
+.admin-topup-main { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+.admin-topup-main > b { flex: 0 0 auto; color: #315d43; font-size: 13px; }
+.admin-topup-request > p { margin: 0; color: #63708a; font-size: 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.admin-topup-request .review-actions { width: 100%; }
+.admin-topup-request .review-actions > * { flex: 1; }
+.wallet-audit-card { margin-top: 13px; }
+.wallet-audit-row { align-items: flex-start; }
+.wallet-audit-values { display: grid; flex: 0 0 auto; gap: 3px; text-align: left; }
+.wallet-audit-values b { color: #56627b; font-size: 9px; }
+.wallet-audit-values > span { color: #347451; font-size: 11px; font-weight: 800; }
+.wallet-audit-values small { color: #8d98aa; font-size: 9px; }
+.admin-wallet-credit-modal { max-height: min(92dvh, 760px); overflow-y: auto; }
+.admin-wallet-warning { margin: 0; padding: 9px 10px; color: #745b22; background: #fcf7e9; border-radius: 9px; font-size: 10px; line-height: 1.7; }
+.admin-staff-create-card { margin-top: 18px; overflow: hidden; background: #fff; border: 1px solid #e5eaf1; border-radius: 15px; }
+.admin-staff-create-card > summary { display: flex; align-items: center; gap: 11px; min-height: 66px; padding: 11px 14px; cursor: pointer; list-style: none; }
+.admin-staff-create-card > summary::-webkit-details-marker { display: none; }
+.admin-staff-create-icon { display: grid; flex: 0 0 auto; place-items: center; width: 39px; height: 39px; color: #315d43; background: #edf7f0; border-radius: 12px; }
+.admin-staff-create-card > summary > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
+.admin-staff-create-card > summary strong { color: #273452; font-size: 12px; }
+.admin-staff-create-card > summary small { color: #8490a5; font-size: 9px; }
+.admin-staff-summary-action { margin-right: auto; padding: 7px 10px; color: #315d43; background: #edf7f0; border: 1px solid #d5e8d9; border-radius: 9px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.admin-staff-form { display: grid; gap: 8px; padding: 0 15px 16px; border-top: 1px solid #edf0f5; }
+.admin-staff-form > .field-label:first-child { margin-top: 13px; }
+.admin-permission-fieldset { display: grid; gap: 8px; margin: 8px 0; padding: 12px; border: 1px solid #e8ecf2; border-radius: 11px; }
+.admin-permission-fieldset legend { padding: 0 5px; color: #5e6b84; font-size: 10px; font-weight: 800; }
+.admin-permission-option { display: flex; align-items: center; gap: 8px; color: #45516a; font-size: 10px; cursor: pointer; }
+.admin-permission-option input, .admin-staff-active-toggle input { width: 16px; height: 16px; accent-color: #397452; }
+.admin-staff-security-note { display: flex; align-items: flex-start; gap: 7px; margin: 1px 0 7px; color: #6c7a71; font-size: 9px; line-height: 1.7; }
+.admin-staff-security-note svg { flex: 0 0 auto; }
+.admin-staff-form > .primary-button { justify-self: start; min-height: 41px; }
+.admin-staff-list-card { margin-top: 13px; }
+.admin-staff-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.admin-staff-list-heading > span { flex: 0 0 auto; padding: 5px 8px; color: #315d43; background: #edf7f0; border-radius: 20px; font-size: 9px; font-weight: 800; }
+.admin-staff-card { align-items: flex-start; }
+.admin-staff-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; color: #536486; background: #f1f4f9; border-radius: 11px; }
+.admin-staff-person { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.admin-staff-person > strong { color: #293653; font-size: 11px; }
+.admin-staff-person > span, .admin-staff-person > small { color: #8390a6; font-size: 9px; }
+.admin-staff-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.admin-staff-tags span { padding: 4px 7px; color: #45634e; background: #f0f7f1; border-radius: 20px; font-size: 8px; }
+.admin-staff-actions { display: grid; justify-items: end; gap: 7px; flex: 0 0 auto; }
+.admin-staff-actions .review-open-button { min-height: 34px; padding: 6px 8px; font-size: 9px; }
+.admin-staff-card.is-disabled { opacity: .68; background: #f8f9fb; }
+.admin-staff-active-toggle { display: flex; align-items: center; gap: 9px; margin: 5px 0; padding: 10px; background: #f8f9fc; border-radius: 10px; }
+.admin-staff-active-toggle > span { display: grid; gap: 3px; flex: 1; }
+.admin-staff-active-toggle strong { color: #34415e; font-size: 10px; }
+.admin-staff-active-toggle small { color: #8792a7; font-size: 9px; }
+.admin-moderated-comment .admin-comment-owner-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #8190a7; font-size: 9px; }
+.admin-comment-delete-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 10px; color: #9a4149; background: #fff4f4; border: 1px solid #f0d9dc; border-radius: 9px; font: inherit; font-size: 10px; font-weight: 800; }
+.admin-comment-delete-button:disabled { opacity: .55; }
+@media (max-width: 1050px) { .admin-portal-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wallet-admin-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .admin-portal-tabs { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .admin-nav-group { padding: 9px; border-radius: 12px; }
+  .admin-nav-group > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-portal-tabs .admin-nav-group button { justify-content: flex-start; min-width: 0; padding-inline: 8px; font-size: 9px; }
+  .admin-wallet-workspace, .admin-staff-workspace { margin: 15px -2px 0; padding: 14px 11px; border-radius: 16px; }
+  .admin-wallet-card, .admin-staff-list-card { padding: 12px 10px; }
+  .wallet-account-result { align-items: flex-start; flex-direction: column; }
+  .wallet-credit-open { width: 100%; }
+  .wallet-audit-row { flex-direction: column; }
+  .wallet-audit-values { width: 100%; text-align: right; }
+  .admin-staff-card { display: grid; grid-template-columns: 36px minmax(0,1fr); }
+  .admin-staff-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; width: 100%; }
+  .admin-staff-create-card > summary { gap: 8px; padding: 10px; }
+  .admin-staff-summary-action { padding: 6px 7px; font-size: 9px; }
+  .admin-wallet-credit-modal { width: 100%; padding: 20px 15px; }
+  .admin-moderated-comment .review-actions { flex-wrap: wrap; }
+  .admin-comment-delete-button { flex: 1 1 100%; }
+}
