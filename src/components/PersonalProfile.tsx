@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Bell,
   Bookmark,
   Check,
   CircleUserRound,
@@ -31,10 +30,10 @@ type CreatorVideoRow = { id: string; title: string; description: string | null; 
 type CreatorVideo = CreatorVideoRow & { videoUrl: string | null };
 type CreatorPlaylist = { id: string; name: string; video_count: number; video_ids: string[] };
 type AppTab = 'home' | 'following' | 'upload' | 'profile' | 'account';
-type Props = { userId: string; profileId: string; onNavigate: (tab: AppTab) => void; onOpenVideo: (videoId: string) => void };
+type Props = { userId: string; profileId: string; onNavigate: (tab: AppTab) => void; onOpenVideo: (videoId: string) => void; onOpenSettings?: () => void; onOpenParentDashboard?: () => void; onOpenTeacherDashboard?: () => void };
 const PAGE_SIZE = 24;
 
-export function PersonalProfile({ userId, profileId, onNavigate, onOpenVideo }: Props) {
+export function PersonalProfile({ userId, profileId, onNavigate, onOpenVideo, onOpenSettings, onOpenParentDashboard, onOpenTeacherDashboard }: Props) {
   const [creator, setCreator] = useState<CreatorSummary | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [videos, setVideos] = useState<CreatorVideo[]>([]);
@@ -238,7 +237,7 @@ export function PersonalProfile({ userId, profileId, onNavigate, onOpenVideo }: 
       <header className="qf-self-topbar" dir="ltr">
         <div className="qf-self-top-actions">
           <button type="button" onClick={() => void shareProfile()} aria-label="مشاركة ملفي"><Share2 size={25} /></button>
-          <button type="button" onClick={() => onNavigate('account')} aria-label="التنبيهات"><Bell size={25} /></button>
+          <button type="button" onClick={onOpenSettings ?? (() => onNavigate('account'))} aria-label="إعدادات الحساب"><Settings2 size={25} /></button>
         </div>
         <button className="qf-self-back" type="button" onClick={() => onNavigate('home')} aria-label="العودة للرئيسية"><ArrowRight size={29} /></button>
       </header>
@@ -253,6 +252,10 @@ export function PersonalProfile({ userId, profileId, onNavigate, onOpenVideo }: 
             </div>
             <h1 id="qf-self-title">{creator.display_name}</h1>
             <p className="qf-self-handle">{handle}</p>
+            <div className="qf-profile-quick-actions">
+              {onOpenParentDashboard && <button type="button" className="secondary-auth-button" onClick={onOpenParentDashboard}>لوحة ولي الأمر</button>}
+              {onOpenTeacherDashboard && <button type="button" className="secondary-auth-button" onClick={onOpenTeacherDashboard}>لوحة المدرس</button>}
+            </div>
           </section>
 
           <section className="qf-self-stats" aria-label="إحصاءات ملفي">

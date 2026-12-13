@@ -13,9 +13,11 @@ import { PhoneActivationPage } from './components/PhoneActivationPage';
 import { AccountSettings } from './components/AccountSettings';
 import { PersonalProfile } from './components/PersonalProfile';
 import { EducationSection } from './components/EducationSection';
+import { ParentDashboard } from './components/ParentDashboard';
+import { TeacherDashboard } from './components/TeacherDashboard';
 
 type AudienceProfile = { id: string; display_name: string; profile_type: 'adult' | 'child'; age_band: string };
-type AppTab = 'home' | 'following' | 'education' | 'upload' | 'profile' | 'account';
+type AppTab = 'home' | 'following' | 'education' | 'upload' | 'profile' | 'account' | 'parent-dashboard' | 'teacher-dashboard';
 type Mode = 'adult' | 'child';
 
 const ACTIVE_PROFILE_KEY = 'qamar-active-profile';
@@ -39,6 +41,7 @@ export default function App() {
   const [parentPassword, setParentPassword] = useState('');
   const [parentGateError, setParentGateError] = useState('');
   const [parentGateBusy, setParentGateBusy] = useState(false);
+  const [teacherProfile, setTeacherProfile] = useState<{ is_verified: boolean } | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -105,6 +108,12 @@ export default function App() {
     });
     return () => { active = false; };
   }, [loadProfiles, session?.user.id]);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) return;
+    void supabase.from('qamar_teacher_profiles').select('is_verified').eq('user_id', session.user.id).maybeSingle()
+      .then(({ data }) => setTeacherProfile(data ? { is_verified: Boolean(data.is_verified) } : null));
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!session?.user.id || !activeProfileId) return;
@@ -392,8 +401,14 @@ export default function App() {
             profileId={activeProfile.id}
             onNavigate={(nextTab) => setTab(nextTab)}
             onOpenVideo={openVideoFromProfile}
+            onOpenSettings={() => mode === 'child' ? requestParentAccess() : setTab('account')}
+            onOpenParentDashboard={() => mode === 'child' ? requestParentAccess() : setTab('parent-dashboard')}
+            onOpenTeacherDashboard={teacherProfile ? () => setTab('teacher-dashboard') : undefined}
           />
         )}
+
+        {tab === 'parent-dashboard' && <ParentDashboard onBack={() => setTab('profile')} />}
+        {tab === 'teacher-dashboard' && <TeacherDashboard userId={session.user.id} onBack={() => setTab('profile')} />}
 
         {tab === 'education' && mode === 'child' && (
           <EducationSection profileId={activeProfile.id} profileName={activeProfile.display_name} />
@@ -436,9 +451,7 @@ export default function App() {
         ) : (
           <NavButton active={tab === 'upload'} label="رفع" icon={<PlusSquare size={23} />} onClick={() => setTab('upload')} />
         )}
-        {mode === 'adult' && (
-          <NavButton active={tab === 'profile'} label="ملفي" icon={<CircleUserRound size={23} />} onClick={() => setTab('profile')} />
-        )}
+        <NavButton active={tab === 'profile'} label="ملفي" icon={<CircleUserRound size={23} />} onClick={() => setTab('profile')} />
         <NavButton active={tab === 'account'} label="حسابي" icon={<Settings2 size={23} />} onClick={() => setTab('account')} />
       </nav>
 
