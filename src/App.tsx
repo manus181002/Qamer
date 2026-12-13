@@ -28,6 +28,8 @@ export default function App() {
   const [loading, setLoading] = useState(Boolean(supabase));
   const [accountAccessChecked, setAccountAccessChecked] = useState(false);
   const [accountSuspended, setAccountSuspended] = useState(false);
+  const [accountAccessError, setAccountAccessError] = useState(false);
+  const [accountAccessRetry, setAccountAccessRetry] = useState(0);
   const [profiles, setProfiles] = useState<AudienceProfile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [accountName, setAccountName] = useState('');
@@ -120,6 +122,7 @@ export default function App() {
       if (!nextSession) {
         setAccountName('');
         setAccountSuspended(false);
+        setAccountAccessError(false);
         setAccountAccessChecked(false);
         setProfiles([]);
         setActiveProfileId(null);
@@ -138,6 +141,7 @@ export default function App() {
   useEffect(() => {
     if (!supabase || !session?.user.id) {
       setAccountSuspended(false);
+      setAccountAccessError(false);
       setAccountAccessChecked(false);
       return;
     }
@@ -148,15 +152,32 @@ export default function App() {
       try {
         const { data, error } = await client.rpc('qamar_current_account_is_suspended');
         if (!active) return;
-        setAccountSuspended(!error && data === true);
+        if (error || typeof data !== 'boolean') {
+          setAccountSuspended(false);
+          setAccountAccessError(true);
+        } else {
+          setAccountSuspended(data);
+          setAccountAccessError(false);
+        }
       } catch {
         if (!active) return;
         setAccountSuspended(false);
+        setAccountAccessError(true);
       }
       if (active) setAccountAccessChecked(true);
     })();
     return () => { active = false; };
-  }, [session?.user.id]);
+  }, [session?.user.id, accountAccessRetry]);
+
+  useEffect(() => {
+    const onAccountSuspended = () => {
+      setAccountAccessError(false);
+      setAccountSuspended(true);
+      setAccountAccessChecked(true);
+    };
+    window.addEventListener('qamar-account-suspended', onAccountSuspended);
+    return () => window.removeEventListener('qamar-account-suspended', onAccountSuspended);
+  }, []);
 
   const loadProfiles = useCallback(async (selectId?: string | null) => {
     if (!supabase || !session?.user.id) return false;
@@ -288,6 +309,15 @@ export default function App() {
       p_pin: parentPin,
     });
     setParentGateBusy(false);
+    if (error?.message.includes('account_suspended')) {
+      setParentGateError('هذا الحساب موقوف مؤقتًا ولا يمكنه استخدام لوحة ولي الأمر. تواصل مع إدارة قمر.');
+      window.dispatchEvent(new Event('qamar-account-suspended'));
+      return;
+    }
+    if (error?.message.includes('parent_pin_locked')) {
+      setParentGateError('تم إيقاف محاولات الرمز مؤقتًا بعد عدة محاولات غير صحيحة. انتظر 15 دقيقة ثم أعد المحاولة.');
+      return;
+    }
     if (error || !data) {
       setParentGateError('الرمز مش صح. جرّب تاني، أو اختار «أول مرة / نسيت الرمز».');
       return;
@@ -337,6 +367,11 @@ export default function App() {
     });
     setParentGateBusy(false);
     if (error) {
+      if (error.message.includes('account_suspended')) {
+        setParentGateError('هذا الحساب موقوف مؤقتًا ولا يمكنه تغيير رمز ولي الأمر. تواصل مع إدارة قمر.');
+        window.dispatchEvent(new Event('qamar-account-suspended'));
+        return;
+      }
       setParentGateError('تعذر حفظ الرمز. حاول مرة أخرى.');
       return;
     }
@@ -396,6 +431,19 @@ export default function App() {
   if (!session) return <ParentAuth />;
   if (!accountAccessChecked) {
     return <main className="loading-screen"><div className="brand-mark"><MoonStar size={26} /></div><p>جارٍ التحقق من حالة الحساب…</p></main>;
+  }
+  if (accountAccessError) {
+    return (
+      <main className="loading-screen" dir="rtl">
+        <section className="setup-card" role="alert">
+          <div className="brand-mark"><ShieldCheck size={24} /></div>
+          <h1>تعذر التحقق من حالة الحساب</h1>
+          <p>لن نفتح الحساب قبل التأكد من أنه غير موقوف. تحقق من اتصالك ثم أعد المحاولة، أو سجّل الخروج.</p>
+          <button className="primary-button" type="button" onClick={() => { setAccountAccessError(false); setAccountAccessChecked(false); setAccountAccessRetry((value) => value + 1); }}>إعادة المحاولة</button>
+          <button className="secondary-auth-button" type="button" onClick={() => void supabase?.auth.signOut()}>تسجيل الخروج</button>
+        </section>
+      </main>
+    );
   }
   if (accountSuspended) {
     return <main className="loading-screen" dir="rtl"><section className="setup-card"><div className="brand-mark"><LockKeyhole size={24} /></div><h1>الحساب موقوف</h1><p>تم تقييد الوصول إلى قمر. إذا كنت ترى أن هذا القرار غير صحيح، تواصل مع فريق الدعم. ينتهي الحظر المؤقت تلقائيًا عند حلول موعده؛ أما الحظر الدائم فيتطلب مراجعة فريق الإدارة.</p><button className="secondary-auth-button" type="button" onClick={() => void supabase?.auth.signOut()}>تسجيل الخروج</button></section></main>;

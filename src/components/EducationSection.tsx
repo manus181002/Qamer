@@ -43,11 +43,14 @@ const STATUS_LABEL: Record<LiveSessionRow['status'], string> = {
 };
 
 function requestError(code: string | undefined, message: string) {
+  if (message.includes('account_suspended')) return 'هذا الحساب موقوف مؤقتًا، لذلك تعذر حجز الدرس. تواصل مع إدارة قمر.';
   if (code === 'P0001' && message.includes('parent_pin_not_set')) return 'مفيش رمز ولي أمر متسجل لملف الطفل ده. اطلب من ولي الأمر يفتح حسابه ويضبط رمز PIN من إعدادات الملف.';
+  if (message.includes('parent_pin_locked')) return 'تم إيقاف محاولات رمز ولي الأمر مؤقتًا بعد عدة محاولات غير صحيحة. انتظر 15 دقيقة ثم حاول مرة أخرى.';
   if (code === '42501' && message.includes('parent_pin_invalid')) return 'رمز ولي الأمر غلط. جرّب تاني.';
   if (message.includes('parent_pin_not_set')) return 'مفيش رمز ولي أمر متسجل لملف الطفل ده. اطلب من ولي الأمر يضبط رمز PIN من إعدادات الملف.';
   if (message.includes('parent_pin_invalid')) return 'رمز ولي الأمر غلط. جرّب تاني.';
   if (message.includes('teacher_not_verified')) return 'المدرس ده لسه مش موثق من إدارة قمر.';
+  if (message.includes('teacher_not_available')) return 'المدرس مش متاح حالياً. اختار مدرساً آخر أو جرّب مرة ثانية لاحقاً.';
   if (message.includes('teacher_pricing_not_approved')) return 'سعر المدرس قيد مراجعة الإدارة حالياً.';
   if (message.includes('outside_teacher_availability')) return 'الموعد خارج جدول توفر المدرس. اختار موعداً آخر.';
   if (message.includes('lesson_slot_taken')) return 'الموعد ده محجوز بالفعل. اختار موعداً آخر.';
@@ -134,6 +137,7 @@ export function EducationSection({ profileId, profileName }: Props) {
   async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!requestFor || !supabase) return;
+    if (!requestFor.is_available) { setRequestErrorText('المدرس مش متاح حالياً. اختار مدرساً آخر أو جرّب مرة ثانية لاحقاً.'); return; }
     if (!/^[0-9]{4,6}$/.test(parentPin)) { setRequestErrorText('اكتب رمز ولي الأمر من 4 إلى 6 أرقام.'); return; }
     if (!consent) { setRequestErrorText('لازم تأكيد موافقة ولي الأمر على الجلسة.'); return; }
     if (!scheduledAt) { setRequestErrorText('اختار موعد الجلسة أولاً.'); return; }
@@ -244,8 +248,8 @@ export function EducationSection({ profileId, profileName }: Props) {
                 </div>
                 <div className="qedu-chips"><span>{teacher.live_price_sar ? `${teacher.live_price_sar} ر.س` : 'مجانية'}</span><span>{teacher.live_duration_minutes} دقيقة</span>{teacher.subjects.slice(0, 4).map((item) => <span key={item}>{item}</span>)}</div>
                 {teacher.bio && <p className="qedu-teacher-bio">{teacher.bio}</p>}
-                <button type="button" className="qedu-request" onClick={() => openRequest(teacher)}>
-                  <LockKeyhole size={16} /> اطلب درس مباشر بموافقة ولي الأمر
+                <button type="button" className="qedu-request" onClick={() => openRequest(teacher)} disabled={!teacher.is_available} title={!teacher.is_available ? 'المدرس مش متاح حالياً' : undefined}>
+                  <LockKeyhole size={16} /> {teacher.is_available ? 'اطلب درس مباشر بموافقة ولي الأمر' : 'المدرس غير متاح حالياً'}
                 </button>
               </article>
             ))}

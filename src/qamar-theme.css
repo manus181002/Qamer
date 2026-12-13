@@ -3309,6 +3309,14 @@ html[data-theme='dark'] .auth-role-note { color: #f1d894; background: #302919; b
   cursor: pointer;
 }
 
+.qedu-request:disabled {
+  color: #68748b;
+  background: #e8ebf0;
+  border-color: #d7dce5;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
 .qedu-empty {
   display: flex;
   flex-direction: column;
@@ -3916,6 +3924,10 @@ html[data-theme='dark'] .dashboard-panel { color: #edf2ff; background: #121d36; 
 .qnotification-panel > header button { flex: 0 0 auto; }
 .qnotification-panel > header .qnotification-close { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; color: #71809b; background: #f3f6fb; border-radius: 50%; }
 .qnotification-list { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+.qnotification-error { display: flex; align-items: flex-start; gap: 7px; margin: 8px 12px; padding: 9px 10px; color: #9b3845; background: #fff0f2; border: 1px solid #f4dfe3; border-radius: 9px; font-size: 10px; line-height: 1.6; }
+.qnotification-empty button { margin-top: 6px; padding: 6px 10px; color: #405a81; background: #edf3fb; border: 1px solid #e0e8f4; border-radius: 8px; font: inherit; }
+html[data-theme='dark'] .qnotification-error { color: #ffd6db; background: #40232f; border-color: #653746; }
+html[data-theme='dark'] .qnotification-empty button { color: #dce5f8; background: #253452; border-color: #ffffff18; }
 html[data-theme='dark'] .qnotification-panel > header .qnotification-close { color: #dce5f8; background: #253452; }
 
 /* Slightly lower action rail while retaining clearance from app navigation. */
@@ -4060,6 +4072,16 @@ html[data-theme='dark'] .qnotification-panel > header .qnotification-close { col
 .admin-report-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .admin-report-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 33px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; font: inherit; font-size: 9px; font-weight: 800; }
 .admin-report-actions button:disabled { cursor: wait; opacity: .6; }
+.admin-report-review-input { display: grid; flex: 1 1 100%; gap: 5px; color: #52627c; font-size: 10px; font-weight: 800; }
+.admin-report-review-input textarea { width: 100%; min-height: 66px; resize: vertical; padding: 9px 10px; color: #334563; background: #f8faff; border: 1px solid #dce4f0; border-radius: 9px; font: inherit; line-height: 1.6; }
+.admin-report-content-action { display: flex; flex: 1 1 100%; align-items: center; gap: 7px; color: #52627c; font-size: 10px; font-weight: 700; }
+.admin-report-content-action input { accent-color: #a03b49; }
+.admin-report-content-action span { display: inline-flex; align-items: center; gap: 5px; }
+.admin-report-history { flex: 1 1 100%; color: #52627c; font-size: 10px; }
+.admin-report-history summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 800; }
+.admin-report-history ol { display: grid; gap: 8px; margin: 8px 0 0; padding: 0 22px 0 0; }
+.admin-report-history li { padding: 7px 9px; background: #f7f9fc; border-radius: 8px; }
+.admin-report-history li > span, .admin-report-history li > p { display: block; margin: 3px 0 0; color: #7f8ba0; }
 .review-open-button, .admin-report-progress { color: #405a81; background: #edf3fb; border-color: #e0e8f4 !important; }
 .admin-report-resolve { color: #2d7755; background: #e9f7ef; border-color: #d7eddf !important; }
 .admin-report-dismiss { color: #915361; background: #fff0f2; border-color: #f4dfe3 !important; }
@@ -4107,6 +4129,13 @@ html[data-theme='dark'] .qteacher-grade-form { background: #0d172d; border-color
 html[data-theme='dark'] .qteacher-grade-form label { color: #b7c4dc !important; }
 html[data-theme='dark'] .admin-report-details { color: #e5d7b9; background: #302919; border-color: #594a28; }
 html[data-theme='dark'] .review-open-button, html[data-theme='dark'] .admin-report-progress { color: #dce5f8; background: #253452; border-color: #ffffff18 !important; }
+html[data-theme='dark'] .admin-report-review-input,
+html[data-theme='dark'] .admin-report-content-action,
+html[data-theme='dark'] .admin-report-history { color: #c4d0e6; }
+html[data-theme='dark'] .admin-report-review-input textarea { color: #edf2ff; background: #0d172d; border-color: #ffffff24; }
+html[data-theme='dark'] .admin-report-history li { background: #182542; }
+html[data-theme='dark'] .admin-report-history li > span,
+html[data-theme='dark'] .admin-report-history li > p { color: #aab8d3; }
 
 @media (max-width: 760px) {
   .qnotification-panel { right: max(12px, env(safe-area-inset-right, 0px)); width: min(370px, calc(100vw - 24px)); }

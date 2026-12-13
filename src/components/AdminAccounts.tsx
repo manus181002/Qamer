@@ -96,9 +96,22 @@ export function AdminAccounts() {
     });
     setBusy(false);
     if (functionError || data?.ok !== true) {
-      setError(data?.error === 'cannot_restrict_admin'
+      const code = data?.error;
+      setError(data?.recoveryRequired === true
+        ? 'توقفت العملية بعد تغيير جزئي محتمل. لا تكررها؛ تحقق يدويًا من حالة الحساب وسجل الإدارة قبل أي إجراء جديد.'
+        : code === 'cannot_restrict_admin'
         ? 'لا يمكن حظر حساب عضو في فريق الإدارة.'
-        : 'تعذر تطبيق الإجراء. تحقق من نشر وظيفة admin-account-restriction وتحديث قاعدة البيانات.');
+        : code === 'account_restriction_in_progress'
+          ? 'هناك إجراء آخر على هذا الحساب قيد التنفيذ. انتظر قليلًا ثم حدّث الحالة قبل المحاولة مجددًا.'
+          : code === 'restriction_lock_lost' || code === 'restriction_lock_unavailable'
+            ? 'فُقد قفل الأمان قبل تغيير الحساب. لم يبدأ تحديث الحساب؛ حاول لاحقًا.'
+          : code === 'audit_write_failed'
+          ? 'فشل تسجيل الإجراء، وتم التراجع عن الحظر أو رفعه تلقائيًا. لم تُعتمد العملية.'
+          : code === 'partial_state_audit_rollback_failed' || code === 'partial_state_auth_rollback_failed' || code === 'partial_state_audit_outcome_unknown'
+            ? 'تعذر تسجيل الإجراء أو التراجع عنه بالكامل. لا تكرر المحاولة الآن؛ تحقّق من حالة الحساب وسجل الإدارة يدويًا.'
+            : code === 'restriction_save_failed'
+              ? 'تعذر حفظ قيد الحساب؛ أعاد الخادم حالة تسجيل الدخول السابقة.'
+              : 'تعذر تطبيق الإجراء. تحقق من وظيفة admin-account-restriction وتحديث قاعدة البيانات؛ لم يُعرض الإجراء كنجاح.');
       return;
     }
     const successText = isRestore ? 'تم رفع الحظر عن الحساب.' : 'تم حظر الحساب وتسجيل السبب في سجل الإدارة.';

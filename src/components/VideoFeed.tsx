@@ -120,6 +120,9 @@ export function VideoFeed({
   const activeVideoIdRef = useRef<string | null>(null);
   const watchBlockedRef = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
+  const profileIdRef = useRef(profileId);
+  const sessionStartInFlightRef = useRef(new Set<string>());
+  const heartbeatInFlightRef = useRef(new Set<string>());
   const refreshingUrlsRef = useRef<Set<string>>(new Set());
   const viewTimersRef = useRef<Record<string, number>>({});
   const viewRecordedRef = useRef<Set<string>>(new Set());
@@ -131,6 +134,7 @@ export function VideoFeed({
   useEffect(() => { videosRef.current = videos; }, [videos]);
   useEffect(() => { activeVideoIdRef.current = activeVideoId; }, [activeVideoId]);
   useEffect(() => { watchBlockedRef.current = watchBlocked; }, [watchBlocked]);
+  profileIdRef.current = profileId;
 
   useEffect(() => () => {
     Object.values(viewTimersRef.current).forEach((timer) => window.clearTimeout(timer));
@@ -505,29 +509,39 @@ export function VideoFeed({
   }, [watchBlocked, profileId]);
 
   const ensureSession = useCallback(async () => {
-    if (!supabase || sessionIdRef.current || watchBlockedRef.current) return;
-    const { data, error: sessionError } = await supabase.rpc('start_qamar_watch_session', { p_profile_id: profileId });
-    if (sessionError) return;
-    const row = (Array.isArray(data) ? data[0] : data) as {
-      session_id: string | null;
-      allowed: boolean;
-      remaining_seconds: number | null;
-      daily_limit_minutes: number | null;
-      bonus_minutes: number | null;
-      seconds_watched: number;
-    } | null;
-    if (!row) return;
-    applyWatchRow({
-      daily_limit_minutes: row.daily_limit_minutes,
-      bonus_minutes: row.bonus_minutes ?? 0,
-      seconds_watched: row.seconds_watched,
-      remaining_seconds: row.remaining_seconds,
-    });
-    if (!row.allowed) {
-      setWatchBlocked(true);
-      return;
+    const requestedProfileId = profileId;
+    if (!supabase || sessionIdRef.current || watchBlockedRef.current || sessionStartInFlightRef.current.has(requestedProfileId)) return;
+    sessionStartInFlightRef.current.add(requestedProfileId);
+    try {
+      const { data, error: sessionError } = await supabase.rpc('start_qamar_watch_session', { p_profile_id: requestedProfileId });
+      if (profileIdRef.current !== requestedProfileId) return;
+      if (sessionError) {
+        if (sessionError.message.includes('account_suspended')) window.dispatchEvent(new Event('qamar-account-suspended'));
+        return;
+      }
+      const row = (Array.isArray(data) ? data[0] : data) as {
+        session_id: string | null;
+        allowed: boolean;
+        remaining_seconds: number | null;
+        daily_limit_minutes: number | null;
+        bonus_minutes: number | null;
+        seconds_watched: number;
+      } | null;
+      if (!row) return;
+      applyWatchRow({
+        daily_limit_minutes: row.daily_limit_minutes,
+        bonus_minutes: row.bonus_minutes ?? 0,
+        seconds_watched: row.seconds_watched,
+        remaining_seconds: row.remaining_seconds,
+      });
+      if (!row.allowed) {
+        setWatchBlocked(true);
+        return;
+      }
+      sessionIdRef.current = row.session_id;
+    } finally {
+      sessionStartInFlightRef.current.delete(requestedProfileId);
     }
-    sessionIdRef.current = row.session_id;
   }, [applyWatchRow, profileId]);
 
   useEffect(() => {
@@ -535,10 +549,22 @@ export function VideoFeed({
       const sessionId = sessionIdRef.current;
       const activeId = activeVideoIdRef.current;
       const player = activeId ? videoRefs.current[activeId] : null;
-      if (!sessionId || !player || player.paused || document.visibilityState !== 'visible' || !supabase) return;
-      void supabase.rpc('heartbeat_qamar_watch_session', { p_session_id: sessionId, p_seconds: 10 })
-        .then(({ data, error: beatError }) => {
-          if (beatError) return;
+      if (!sessionId || !player || player.paused || document.visibilityState !== 'visible' || !supabase || heartbeatInFlightRef.current.has(sessionId)) return;
+      heartbeatInFlightRef.current.add(sessionId);
+      void (async () => {
+        try {
+          const { data, error: beatError } = await supabase.rpc('heartbeat_qamar_watch_session', { p_session_id: sessionId, p_seconds: 10 });
+          if (beatError) {
+            if (beatError.message.includes('account_suspended')) {
+              window.dispatchEvent(new Event('qamar-account-suspended'));
+            } else if (beatError.message.includes('watch_session_ended') || beatError.message.includes('watch_session_expired')) {
+              if (sessionIdRef.current === sessionId) {
+                sessionIdRef.current = null;
+                void ensureSession();
+              }
+            }
+            return;
+          }
           const row = (Array.isArray(data) ? data[0] : data) as {
             remaining_seconds: number | null;
             daily_limit_minutes: number | null;
@@ -552,10 +578,15 @@ export function VideoFeed({
             remaining_seconds: row.remaining_seconds,
           }));
           if (row.remaining_seconds !== null && row.remaining_seconds <= 0) setWatchBlocked(true);
-        });
+        } catch {
+          // Network failures are retried by the next interval tick.
+        } finally {
+          heartbeatInFlightRef.current.delete(sessionId);
+        }
+      })();
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [ensureSession]);
 
   useEffect(() => {
     const onVisibilityChange = () => {

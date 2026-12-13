@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Activity, Bookmark, CircleAlert, Clock3, Film, Heart, LockKeyhole, MessageCircle, RefreshCw, UnlockKeyhole, UserRound } from 'lucide-react';
 import { adminSupabase } from '../lib/adminSupabase';
 
@@ -51,12 +51,15 @@ export function AdminActivity() {
 
   const load = useCallback(async () => {
     if (!adminSupabase) { setLoading(false); setError('إعداد Supabase الخاص بلوحة الإدارة غير مكتمل.'); return; }
+    const searchTerm = search.trim();
+    if (searchTerm.length === 1) { setItems([]); setHasNext(false); setLoading(false); setError(''); return; }
     setLoading(true);
     setError('');
-    const { data, error: rpcError } = await adminSupabase.rpc('get_qamar_admin_activity', {
+    const { data, error: rpcError } = await adminSupabase.rpc('search_qamar_admin_activity', {
       p_limit: PAGE_SIZE + 1,
       p_offset: page * PAGE_SIZE,
       p_event_type: filter,
+      p_search: searchTerm || null,
     });
     if (rpcError) {
       setItems([]);
@@ -68,17 +71,15 @@ export function AdminActivity() {
       setHasNext(rows.length > PAGE_SIZE);
     }
     setLoading(false);
-  }, [filter, page]);
+  }, [filter, page, search]);
 
-  useEffect(() => { void load(); }, [load]);
-
-  const visibleItems = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase('ar');
-    if (!query) return items;
-    return items.filter((item) => `${item.account_name} ${item.related_title ?? ''}`.toLocaleLowerCase('ar').includes(query));
-  }, [items, search]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 250);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   function changeFilter(next: ActivityType) { setFilter(next); setPage(0); }
+  function changeSearch(next: string) { setSearch(next); setPage(0); }
 
   return (
     <section className="admin-review admin-activity" aria-labelledby="admin-activity-heading" dir="rtl">
@@ -92,11 +93,11 @@ export function AdminActivity() {
         {filters.map((item) => <button key={item.value} className={`select-chip ${filter === item.value ? 'selected' : ''}`} type="button" aria-pressed={filter === item.value} onClick={() => changeFilter(item.value)}>{item.label}</button>)}
       </div>
       <div className="admin-account-search admin-activity-search">
-        <input className="onboarding-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث باسم الحساب أو عنوان الفيديو في النتائج الحالية…" aria-label="البحث في النشاط" />
+        <input className="onboarding-input" value={search} onChange={(event) => changeSearch(event.target.value)} placeholder="ابحث في سجل النشاط الكامل باسم الحساب أو الفيديو…" aria-label="البحث في النشاط" />
       </div>
       {error && <p className="form-error" role="alert"><CircleAlert size={16} />{error}</p>}
-      {loading ? <p className="empty-state">جارٍ تحميل سجل النشاط…</p> : visibleItems.length === 0 ? <p className="empty-state">لا توجد أحداث مطابقة في هذه الصفحة.</p> : <div className="admin-activity-list">
-        {visibleItems.map((item) => {
+      {loading ? <p className="empty-state">جارٍ تحميل سجل النشاط…</p> : items.length === 0 ? <p className="empty-state">{search.trim().length === 1 ? 'اكتب حرفين على الأقل لبدء البحث في كامل السجل.' : 'لا توجد أحداث مطابقة.'}</p> : <div className="admin-activity-list">
+        {items.map((item) => {
           const event = eventCopy[item.event_type];
           const Icon = event.Icon;
           return <article className="queue-item admin-activity-row" key={item.event_id}>
@@ -111,7 +112,7 @@ export function AdminActivity() {
       </div>}
       <div className="admin-pagination">
         <button className="secondary-auth-button" type="button" onClick={() => setPage((current) => Math.max(0, current - 1))} disabled={page === 0 || loading}>السابق</button>
-        <span>صفحة {page + 1} · {visibleItems.length} حدثًا ظاهرًا</span>
+        <span>صفحة {page + 1} · {items.length} حدثًا</span>
         <button className="secondary-auth-button" type="button" onClick={() => setPage((current) => current + 1)} disabled={!hasNext || loading}>التالي</button>
       </div>
     </section>

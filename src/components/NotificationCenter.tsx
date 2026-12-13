@@ -9,12 +9,20 @@ export function NotificationCenter({ userId }: { userId: string }) {
   const [items, setItems] = useState<Notice[]>([]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState('');
+  const [error, setError] = useState('');
   const unread = items.filter((item) => !item.read_at).length;
 
   const load = useCallback(async () => {
     if (!supabase) return;
-    const { data } = await supabase.rpc('get_qamar_notifications', { p_limit: 50 });
-    setItems((data ?? []) as Notice[]);
+    try {
+      const { data, error: rpcError } = await supabase.rpc('get_qamar_notifications', { p_limit: 50 });
+      if (rpcError) throw rpcError;
+      setItems((data ?? []) as Notice[]);
+      setError('');
+    } catch {
+      setError('تعذر تحميل الإشعارات. تحقق من الاتصال ثم أعد المحاولة.');
+    }
   }, []);
 
   useEffect(() => {
@@ -29,16 +37,34 @@ export function NotificationCenter({ userId }: { userId: string }) {
   }, [load, userId]);
 
   async function markOne(item: Notice) {
-    if (!supabase || item.read_at) return;
-    await supabase.rpc('mark_qamar_notification_read', { p_notification_id: item.id });
-    setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, read_at: new Date().toISOString() } : entry));
+    if (!supabase || item.read_at || busy || busyId) return;
+    setBusyId(item.id);
+    setError('');
+    try {
+      const { error: rpcError } = await supabase.rpc('mark_qamar_notification_read', { p_notification_id: item.id });
+      if (rpcError) throw rpcError;
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, read_at: new Date().toISOString() } : entry));
+    } catch {
+      setError('تعذر حفظ حالة قراءة الإشعار. لم تتغير حالته؛ حاول مرة أخرى.');
+    } finally {
+      setBusyId('');
+    }
   }
 
   async function markAll() {
-    if (!supabase || unread === 0) return;
-    setBusy(true); await supabase.rpc('mark_all_qamar_notifications_read');
-    setItems((current) => current.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })));
-    setBusy(false);
+    if (!supabase || unread === 0 || busy || busyId) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error: rpcError } = await supabase.rpc('mark_all_qamar_notifications_read');
+      if (rpcError) throw rpcError;
+      const readAt = new Date().toISOString();
+      setItems((current) => current.map((item) => ({ ...item, read_at: item.read_at ?? readAt })));
+    } catch {
+      setError('تعذر تحديث الإشعارات. لم تتغير حالتها؛ حاول مرة أخرى.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <div className="qnotification-center" dir="rtl">
@@ -48,8 +74,9 @@ export function NotificationCenter({ userId }: { userId: string }) {
     {open && createPortal(<>
       <button className="qnotification-dismiss" type="button" aria-label="إغلاق الإشعارات" onClick={() => setOpen(false)} />
       <section className="qnotification-panel" aria-label="الإشعارات" dir="rtl">
-        <header><div><strong>الإشعارات</strong><small>{unread ? `${unread} غير مقروءة` : 'كل شيء محدث'}</small></div><button type="button" onClick={() => void markAll()} disabled={busy || unread === 0}><CheckCheck size={15} /> قراءة الكل</button><button type="button" className="qnotification-close" onClick={() => setOpen(false)} aria-label="إغلاق الإشعارات"><X size={17} /></button></header>
-        {items.length === 0 ? <div className="qnotification-empty"><Bell size={24} /><p>مفيش إشعارات جديدة دلوقتي.</p></div> : <div className="qnotification-list">{items.map((item) => <button className={`qnotification-item${item.read_at ? '' : ' is-unread'}`} type="button" key={item.id} onClick={() => void markOne(item)}><span className="qnotification-dot" /><span><strong>{item.title}</strong><small>{item.body}</small><time>{formatDate(item.created_at)}</time></span></button>)}</div>}
+        <header><div><strong>الإشعارات</strong><small>{unread ? `${unread} غير مقروءة` : 'كل شيء محدث'}</small></div><button type="button" onClick={() => void markAll()} disabled={busy || Boolean(busyId) || unread === 0}><CheckCheck size={15} /> قراءة الكل</button><button type="button" className="qnotification-close" onClick={() => setOpen(false)} aria-label="إغلاق الإشعارات"><X size={17} /></button></header>
+        {error && <p className="qnotification-error" role="alert"><CircleAlert size={15} />{error}</p>}
+        {items.length === 0 ? <div className="qnotification-empty"><Bell size={24} /><p>{error ? 'تعذر عرض الإشعارات.' : 'مفيش إشعارات جديدة دلوقتي.'}</p><button type="button" onClick={() => void load()}>إعادة المحاولة</button></div> : <div className="qnotification-list">{items.map((item) => <button className={`qnotification-item${item.read_at ? '' : ' is-unread'}`} type="button" key={item.id} onClick={() => void markOne(item)} disabled={busy || busyId === item.id} aria-label={`${item.title}${item.read_at ? '' : '، غير مقروء'}: ${item.body} — ${formatDate(item.created_at)}`}><span className="qnotification-dot" /><span><strong>{item.title}</strong><small>{item.body}</small><time>{formatDate(item.created_at)}</time></span></button>)}</div>}
         <p className="qnotification-safe"><CircleAlert size={13} /> الإشعارات داخل التطبيق فقط ولا تعرض بيانات الطفل الحساسة.</p>
       </section>
     </>, document.body)}
